@@ -2,6 +2,10 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.0.5 — 2026-12-13
+- Replaced **Dim display & keep unlocked** with true **Turn off screen (keep unlocked)** pure `#000000` OLED blackout (hides status bar & navigation bar so zero OLED pixels are lit, while keeping the phone unlocked; single-tap peeks status, double-tap anywhere wakes without a lock screen flash).
+- Added **Turn off screen (keep unlocked)** in **Star Trails** (auto-blacks out when capture begins, plus `OFF` button in HUD) and in **Red Light Filter** (toggle in-app + **Screen Off** action right in the persistent notification).
+
 ## v1.0.4 — 2026-12-13
 - Added persistent **Star Trails Capture History** (`HIST` button in the Star Trails HUD): logs every session's date/time, frame count, duration, camera settings, stacked output thumbnail/path, and intermediate frames folder, with one-tap **Open** (Gallery) and **Reuse** (load settings back into Star Trails).
 - Updated **Save individual frames** to organize each capture's intermediate photos into its own matching folder (`Pictures/Chai/StarTrails/StarTrails_<timestamp>/frame_0001.jpg`, ...).

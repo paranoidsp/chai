@@ -48,7 +48,7 @@ data class CaptureSettings(
     val startDelaySeconds: Int = 5,
     val durationMinutes: Int = 0, // 0 = continuous until manually stopped
     val saveIndividualFrames: Boolean = false,
-    val dimAndKeepUnlocked: Boolean = false
+    val screenOffKeepUnlocked: Boolean = false
 )
 
 data class CaptureState(

@@ -36,16 +36,15 @@ class RedLightActivity : AppCompatActivity() {
     private lateinit var btnToggleRedFilter: Button
     private lateinit var seekIntensity: SeekBar
     private lateinit var presetGroup: LinearLayout
-    private lateinit var switchKeepUnlockedDim: SwitchCompat
+    private lateinit var switchScreenOffUnlocked: SwitchCompat
 
     private var pendingEnableAfterOverlayPermission = false
-    private var isUpdatingSwitch = false
     private val presetButtons = mutableListOf<Pair<Button, Int>>()
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        // Notification is helpful for Turn Off action, but overlay works regardless
+        // Notification is helpful for Turn Off / Screen Off actions, but overlay works regardless
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +62,7 @@ class RedLightActivity : AppCompatActivity() {
         btnToggleRedFilter = findViewById(R.id.btnToggleRedFilter)
         seekIntensity = findViewById(R.id.seekIntensity)
         presetGroup = findViewById(R.id.presetGroup)
-        switchKeepUnlockedDim = findViewById(R.id.switchKeepUnlockedDim)
+        switchScreenOffUnlocked = findViewById(R.id.switchScreenOffUnlocked)
 
         applySystemBarInsets()
         setupPresets()
@@ -74,14 +73,14 @@ class RedLightActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Reset switch when returning from ScreenOffActivity
+        if (switchScreenOffUnlocked.isChecked) {
+            switchScreenOffUnlocked.isChecked = false
+        }
         if (pendingEnableAfterOverlayPermission) {
             pendingEnableAfterOverlayPermission = false
             if (Settings.canDrawOverlays(this)) {
-                RedFilterService.start(
-                    this,
-                    RedFilterService.intensity.value,
-                    RedFilterService.keepUnlockedDim.value
-                )
+                RedFilterService.start(this, RedFilterService.intensity.value)
             } else {
                 Toast.makeText(this, "Overlay permission not granted", Toast.LENGTH_SHORT).show()
             }
@@ -154,11 +153,7 @@ class RedLightActivity : AppCompatActivity() {
 
     private fun startFilterOrRequestOverlayPermission() {
         if (Settings.canDrawOverlays(this)) {
-            RedFilterService.start(
-                this,
-                RedFilterService.intensity.value,
-                RedFilterService.keepUnlockedDim.value
-            )
+            RedFilterService.start(this, RedFilterService.intensity.value)
         } else {
             pendingEnableAfterOverlayPermission = true
             Toast.makeText(
@@ -198,11 +193,10 @@ class RedLightActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        switchKeepUnlockedDim.setOnCheckedChangeListener { _, isChecked ->
-            if (isUpdatingSwitch) return@setOnCheckedChangeListener
-            RedFilterService.setKeepUnlockedDim(this, isChecked)
-            if (isChecked && !RedFilterService.isEnabled.value) {
-                startFilterOrRequestOverlayPermission()
+        switchScreenOffUnlocked.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                startActivity(Intent(this, ScreenOffActivity::class.java))
+                overridePendingTransition(0, 0)
             }
         }
     }
@@ -212,47 +206,26 @@ class RedLightActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     RedFilterService.isEnabled.collect { enabled ->
-                        renderUi(
-                            enabled,
-                            RedFilterService.intensity.value,
-                            RedFilterService.keepUnlockedDim.value
-                        )
+                        renderUi(enabled, RedFilterService.intensity.value)
                     }
                 }
                 launch {
                     RedFilterService.intensity.collect { level ->
-                        renderUi(
-                            RedFilterService.isEnabled.value,
-                            level,
-                            RedFilterService.keepUnlockedDim.value
-                        )
-                    }
-                }
-                launch {
-                    RedFilterService.keepUnlockedDim.collect { keepDim ->
-                        renderUi(
-                            RedFilterService.isEnabled.value,
-                            RedFilterService.intensity.value,
-                            keepDim
-                        )
+                        renderUi(RedFilterService.isEnabled.value, level)
                     }
                 }
             }
         }
     }
 
-    private fun renderUi(enabled: Boolean, level: Int, keepDim: Boolean) {
+    private fun renderUi(enabled: Boolean, level: Int) {
         val activeBg = ContextCompat.getColor(this, R.color.night_red_primary)
         val activeBright = ContextCompat.getColor(this, R.color.night_red_bright)
         val subtleBg = ContextCompat.getColor(this, R.color.night_red_subtle)
         val textPrimary = ContextCompat.getColor(this, R.color.night_text_primary)
         val textSecondary = ContextCompat.getColor(this, R.color.night_text_secondary)
 
-        tvFilterState.text = when {
-            enabled && keepDim -> "OVERLAY ACTIVE • DIM & UNLOCKED"
-            enabled -> "SYSTEM OVERLAY ACTIVE"
-            else -> "FILTER OFF"
-        }
+        tvFilterState.text = if (enabled) "SYSTEM OVERLAY ACTIVE" else "FILTER OFF"
         tvFilterState.setTextColor(if (enabled) activeBright else textSecondary)
         tvIntensityBig.text = "$level%"
 
@@ -269,12 +242,6 @@ class RedLightActivity : AppCompatActivity() {
         val targetProgress = (level - 10).coerceIn(0, 80)
         if (seekIntensity.progress != targetProgress) {
             seekIntensity.progress = targetProgress
-        }
-
-        if (switchKeepUnlockedDim.isChecked != keepDim) {
-            isUpdatingSwitch = true
-            switchKeepUnlockedDim.isChecked = keepDim
-            isUpdatingSwitch = false
         }
 
         for ((btn, value) in presetButtons) {

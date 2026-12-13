@@ -128,7 +128,7 @@
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:paddingHorizontal="8dp"
-                        android:text="DIM"
+                        android:text="OFF"
                         android:textColor="@color/night_text_primary"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -460,13 +460,13 @@
                     android:textColor="@color/night_text_secondary"
                     android:textSize="12sp" />
 
-                <!-- Dim Display & Keep Unlocked Toggle -->
+                <!-- Turn Off Screen & Keep Unlocked Toggle -->
                 <CheckBox
-                    android:id="@+id/cbDimKeepUnlocked"
+                    android:id="@+id/cbScreenOffKeepUnlocked"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/night_red_primary"
-                    android:text="Dim display &amp; keep phone unlocked"
+                    android:text="Turn off screen while capturing (keep unlocked)"
                     android:textColor="@color/night_text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -508,7 +508,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Full-Screen Stealth / Night Dim Overlay -->
+    <!-- Full-Screen OLED Screen-Off (Unlocked) Overlay -->
     <FrameLayout
         android:id="@+id/stealthOverlay"
         android:layout_width="match_parent"
@@ -519,30 +519,33 @@
         android:visibility="gone">
 
         <LinearLayout
+            android:id="@+id/stealthTextGroup"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:padding="24dp"
+            android:visibility="gone">
 
             <TextView
                 android:id="@+id/tvStealthStats"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:text="Frame 0 • 00:00"
-                android:textColor="#441111"
-                android:textSize="16sp" />
+                android:gravity="center"
+                android:text="0 frames • 00:00"
+                android:textColor="#3A0E0E"
+                android:textSize="14sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:fontFamily="monospace"
                 android:text="Double-tap to wake screen"
-                android:textColor="#2E0B0B"
-                android:textSize="12sp" />
+                android:textColor="#280909"
+                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 

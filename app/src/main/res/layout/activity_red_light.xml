@@ -181,7 +181,7 @@
                     android:orientation="horizontal" />
             </LinearLayout>
 
-            <!-- Dim & Keep Unlocked Card -->
+            <!-- Screen Off (Keep Unlocked) Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -201,7 +201,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Dim display &amp; keep unlocked"
+                        android:text="Turn off screen (keep unlocked)"
                         android:textColor="@color/night_text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -211,13 +211,13 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingMultiplier="1.25"
-                        android:text="Lowers display brightness to minimum and prevents auto-lock while active so the lock screen won't flash."
+                        android:text="Blacks out all OLED pixels (including status &amp; nav bars) while keeping your phone unlocked. Double-tap anywhere to wake."
                         android:textColor="@color/night_text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
 
                 <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchKeepUnlockedDim"
+                    android:id="@+id/switchScreenOffUnlocked"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:thumbTint="@color/night_red_bright"

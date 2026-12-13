@@ -51,6 +51,13 @@
             android:theme="@style/Theme.Chai.Astronomy" />
 
         <activity
+            android:name=".astronomy.redlight.ScreenOffActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Chai.Astronomy" />
+
+        <activity
             android:name=".changelog.ChangelogActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity"

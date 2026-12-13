@@ -11,7 +11,9 @@ import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Surface
@@ -33,7 +35,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -77,11 +81,12 @@ class StarTrailsActivity : AppCompatActivity() {
     private lateinit var btnInfinity: Button
     private lateinit var seekFocus: SeekBar
     private lateinit var cbSaveFrames: CheckBox
-    private lateinit var cbDimKeepUnlocked: CheckBox
+    private lateinit var cbScreenOffKeepUnlocked: CheckBox
     private lateinit var btnTestShot: Button
     private lateinit var btnStartStop: Button
 
     private lateinit var stealthOverlay: FrameLayout
+    private lateinit var stealthTextGroup: LinearLayout
     private lateinit var tvStealthStats: TextView
 
     private var captureService: CaptureService? = null
@@ -90,7 +95,13 @@ class StarTrailsActivity : AppCompatActivity() {
     private var capabilities: CameraCapabilities? = null
     private var settings = CaptureSettings()
 
-    private var isStealthMode = false
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val hideStealthHintRunnable = Runnable {
+        stealthTextGroup.visibility = View.GONE
+    }
+    private var isScreenOffMode = false
+    private var autoBlackoutArmedForSession = false
+    private var lastObservedStatus = CaptureStatus.IDLE
     private var lastStealthTapMs = 0L
     private var pendingRedFilterEnable = false
 
@@ -154,6 +165,7 @@ class StarTrailsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_star_trails)
 
         RedFilterService.loadSavedIntensity(this)
@@ -179,6 +191,7 @@ class StarTrailsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(hideStealthHintRunnable)
         previewSurface?.release()
         previewSurface = null
         if (isBound) {
@@ -187,6 +200,13 @@ class StarTrailsActivity : AppCompatActivity() {
             isBound = false
         }
         super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && isScreenOffMode) {
+            hideSystemBars()
+        }
     }
 
     private fun bindViews() {
@@ -223,11 +243,12 @@ class StarTrailsActivity : AppCompatActivity() {
         btnInfinity = findViewById(R.id.btnInfinity)
         seekFocus = findViewById(R.id.seekFocus)
         cbSaveFrames = findViewById(R.id.cbSaveFrames)
-        cbDimKeepUnlocked = findViewById(R.id.cbDimKeepUnlocked)
+        cbScreenOffKeepUnlocked = findViewById(R.id.cbScreenOffKeepUnlocked)
         btnTestShot = findViewById(R.id.btnTestShot)
         btnStartStop = findViewById(R.id.btnStartStop)
 
         stealthOverlay = findViewById(R.id.stealthOverlay)
+        stealthTextGroup = findViewById(R.id.stealthTextGroup)
         tvStealthStats = findViewById(R.id.tvStealthStats)
     }
 
@@ -328,15 +349,17 @@ class StarTrailsActivity : AppCompatActivity() {
         })
 
         btnStealth.setOnClickListener {
-            setStealthMode(true)
+            setScreenOffMode(true)
         }
 
         stealthOverlay.setOnClickListener {
             val now = System.currentTimeMillis()
             if (now - lastStealthTapMs < 450L) {
-                setStealthMode(false)
+                setScreenOffMode(false)
+            } else {
+                lastStealthTapMs = now
+                showBriefStealthStats()
             }
-            lastStealthTapMs = now
         }
 
         btnInfinity.setOnClickListener {
@@ -365,10 +388,12 @@ class StarTrailsActivity : AppCompatActivity() {
             captureService?.updateSettings(settings)
         }
 
-        cbDimKeepUnlocked.setOnCheckedChangeListener { _, isChecked ->
-            settings = settings.copy(dimAndKeepUnlocked = isChecked)
+        cbScreenOffKeepUnlocked.setOnCheckedChangeListener { _, isChecked ->
+            settings = settings.copy(screenOffKeepUnlocked = isChecked)
             captureService?.updateSettings(settings)
-            applyDisplayMode()
+            if (isChecked && captureService?.state?.value?.status == CaptureStatus.CAPTURING) {
+                setScreenOffMode(true)
+            }
         }
 
         btnTestShot.setOnClickListener {
@@ -378,8 +403,10 @@ class StarTrailsActivity : AppCompatActivity() {
         btnStartStop.setOnClickListener {
             val status = captureService?.state?.value?.status ?: CaptureStatus.IDLE
             if (status == CaptureStatus.CAPTURING || status == CaptureStatus.COUNTDOWN) {
+                autoBlackoutArmedForSession = false
                 captureService?.stopCaptureAndSave()
             } else if (status == CaptureStatus.IDLE || status == CaptureStatus.ERROR) {
+                autoBlackoutArmedForSession = settings.screenOffKeepUnlocked
                 captureService?.startStarTrails(settings)
             }
         }
@@ -521,8 +548,7 @@ class StarTrailsActivity : AppCompatActivity() {
         val maxFine = min(caps.minFocusDistance, 1.0f).coerceAtLeast(0.01f)
         seekFocus.progress = ((settings.focusDistance / maxFine) * 100f).toInt().coerceIn(0, 100)
         cbSaveFrames.isChecked = settings.saveIndividualFrames
-        cbDimKeepUnlocked.isChecked = settings.dimAndKeepUnlocked
-        applyDisplayMode()
+        cbScreenOffKeepUnlocked.isChecked = settings.screenOffKeepUnlocked
         updateFocusLabel()
     }
 
@@ -741,6 +767,17 @@ class StarTrailsActivity : AppCompatActivity() {
     }
 
     private fun renderState(st: CaptureState) {
+        // Automatically turn off OLED screen (while unlocked) once capture begins if armed
+        if (st.status == CaptureStatus.CAPTURING &&
+            lastObservedStatus != CaptureStatus.CAPTURING &&
+            autoBlackoutArmedForSession &&
+            settings.screenOffKeepUnlocked
+        ) {
+            autoBlackoutArmedForSession = false
+            setScreenOffMode(true)
+        }
+        lastObservedStatus = st.status
+
         val busy = st.status == CaptureStatus.CAPTURING ||
             st.status == CaptureStatus.COUNTDOWN ||
             st.status == CaptureStatus.TEST_SHOT ||
@@ -811,27 +848,47 @@ class StarTrailsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setStealthMode(enabled: Boolean) {
-        isStealthMode = enabled
+    private fun setScreenOffMode(enabled: Boolean) {
+        isScreenOffMode = enabled
+        uiHandler.removeCallbacks(hideStealthHintRunnable)
+        stealthTextGroup.visibility = View.GONE
         stealthOverlay.visibility = if (enabled) View.VISIBLE else View.GONE
-        applyDisplayMode()
-    }
 
-    private fun applyDisplayMode() {
-        val shouldDimAndStayAwake = isStealthMode || settings.dimAndKeepUnlocked
-        if (shouldDimAndStayAwake) {
+        if (enabled) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply {
+                screenBrightness = 0.01f
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            }
+            hideSystemBars()
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply {
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+            showSystemBars()
         }
-        val lp = window.attributes
-        lp.screenBrightness = if (shouldDimAndStayAwake) {
-            0.01f
-        } else {
-            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
-        window.attributes = lp
-        mainContent.alpha = if (settings.dimAndKeepUnlocked && !isStealthMode) 0.45f else 1.0f
+    }
+
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun showSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun showBriefStealthStats() {
+        uiHandler.removeCallbacks(hideStealthHintRunnable)
+        stealthTextGroup.visibility = View.VISIBLE
+        uiHandler.postDelayed(hideStealthHintRunnable, 2500L)
     }
 
     private fun formatExp(sec: Double): String {
