@@ -2,6 +2,11 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.0.3 — 2026-12-13
+- Added **Custom Duration** picker (hours & minutes, up to 24h) in **Star Trails**, plus elapsed/target time display during finite captures.
+- Added **Dim display & keep unlocked** toggle in **Star Trails** (dims UI & backlight to minimum while preventing auto-lock).
+- Added system-wide **Dim display & keep unlocked** toggle in **Red Light Filter** (keeps display dimmed and prevents auto-lock across all apps while active so the lock screen won't flash).
+
 ## v1.0.2 — 2026-12-13
 - Added in-app **Changelog** screen accessible from the Chai home footer, powered directly by `CHANGELOG.md`.
 - Added MIT `LICENSE`.

@@ -13,12 +13,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
+import android.text.InputType
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -27,6 +29,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -69,9 +72,11 @@ class StarTrailsActivity : AppCompatActivity() {
     private lateinit var tvShutterLabel: TextView
     private lateinit var tvIsoLabel: TextView
     private lateinit var tvFocusLabel: TextView
+    private lateinit var tvDurationLabel: TextView
     private lateinit var btnInfinity: Button
     private lateinit var seekFocus: SeekBar
     private lateinit var cbSaveFrames: CheckBox
+    private lateinit var cbDimKeepUnlocked: CheckBox
     private lateinit var btnTestShot: Button
     private lateinit var btnStartStop: Button
 
@@ -190,9 +195,11 @@ class StarTrailsActivity : AppCompatActivity() {
         tvShutterLabel = findViewById(R.id.tvShutterLabel)
         tvIsoLabel = findViewById(R.id.tvIsoLabel)
         tvFocusLabel = findViewById(R.id.tvFocusLabel)
+        tvDurationLabel = findViewById(R.id.tvDurationLabel)
         btnInfinity = findViewById(R.id.btnInfinity)
         seekFocus = findViewById(R.id.seekFocus)
         cbSaveFrames = findViewById(R.id.cbSaveFrames)
+        cbDimKeepUnlocked = findViewById(R.id.cbDimKeepUnlocked)
         btnTestShot = findViewById(R.id.btnTestShot)
         btnStartStop = findViewById(R.id.btnStartStop)
 
@@ -328,6 +335,12 @@ class StarTrailsActivity : AppCompatActivity() {
         cbSaveFrames.setOnCheckedChangeListener { _, isChecked ->
             settings = settings.copy(saveIndividualFrames = isChecked)
             captureService?.updateSettings(settings)
+        }
+
+        cbDimKeepUnlocked.setOnCheckedChangeListener { _, isChecked ->
+            settings = settings.copy(dimAndKeepUnlocked = isChecked)
+            captureService?.updateSettings(settings)
+            applyDisplayMode()
         }
 
         btnTestShot.setOnClickListener {
@@ -475,18 +488,156 @@ class StarTrailsActivity : AppCompatActivity() {
             settings = settings.copy(startDelaySeconds = sec)
         }
 
-        populateChipRow(
-            durationGroup,
-            listOf("∞" to 0, "15m" to 15, "30m" to 30, "1h" to 60, "2h" to 120),
-            settings.durationMinutes
-        ) { mins ->
-            settings = settings.copy(durationMinutes = mins)
-        }
+        renderDurationChips()
 
         val maxFine = min(caps.minFocusDistance, 1.0f).coerceAtLeast(0.01f)
         seekFocus.progress = ((settings.focusDistance / maxFine) * 100f).toInt().coerceIn(0, 100)
         cbSaveFrames.isChecked = settings.saveIndividualFrames
+        cbDimKeepUnlocked.isChecked = settings.dimAndKeepUnlocked
+        applyDisplayMode()
         updateFocusLabel()
+    }
+
+    private fun renderDurationChips() {
+        val presets = listOf(
+            "∞" to 0,
+            "15m" to 15,
+            "30m" to 30,
+            "1h" to 60,
+            "2h" to 120
+        )
+        val presetValues = presets.map { it.second }.toSet()
+        val isCustom = settings.durationMinutes !in presetValues
+        val customSentinel = -1
+        val customLabel = if (isCustom) formatDurationMinutes(settings.durationMinutes) else "Custom"
+        val items = presets + (customLabel to customSentinel)
+        val selectedValue = if (isCustom) customSentinel else settings.durationMinutes
+
+        tvDurationLabel.text = "DURATION: ${formatDurationMinutes(settings.durationMinutes)}"
+
+        populateChipRow(durationGroup, items, selectedValue) { mins ->
+            if (mins == customSentinel) {
+                showCustomDurationDialog()
+            } else {
+                settings = settings.copy(durationMinutes = mins)
+                captureService?.updateSettings(settings)
+                renderDurationChips()
+            }
+        }
+    }
+
+    private fun showCustomDurationDialog() {
+        val dp = resources.displayMetrics.density
+        val pad = (20 * dp).toInt()
+        val gap = (12 * dp).toInt()
+
+        val initialTotal = if (settings.durationMinutes > 0) settings.durationMinutes else 45
+        val initHours = initialTotal / 60
+        val initMins = initialTotal % 60
+
+        val textPrimary = ContextCompat.getColor(this, R.color.night_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.night_text_secondary)
+        val surfaceBg = ContextCompat.getColor(this, R.color.night_surface)
+        val inputBg = ContextCompat.getColor(this, R.color.night_surface_elevated)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(surfaceBg)
+            setPadding(pad, pad, pad, pad / 2)
+        }
+
+        val hintText = TextView(this).apply {
+            text = "Set total capture duration (0h 0m for continuous ∞)"
+            textSize = 12f
+            setTextColor(textSecondary)
+        }
+        container.addView(hintText)
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = gap
+            }
+        }
+
+        fun makeField(labelText: String, initialValue: Int): Pair<LinearLayout, EditText> {
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val lbl = TextView(this).apply {
+                text = labelText
+                textSize = 11f
+                setTextColor(textSecondary)
+            }
+            val input = EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(initialValue.toString())
+                setSelection(text.length)
+                setTextColor(textPrimary)
+                setHintTextColor(textSecondary)
+                setBackgroundColor(inputBg)
+                setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (4 * dp).toInt()
+                }
+            }
+            col.addView(lbl)
+            col.addView(input)
+            return col to input
+        }
+
+        val (hoursCol, etHours) = makeField("HOURS (0–24)", initHours)
+        val (minsCol, etMinutes) = makeField("MINUTES (0–59)", initMins)
+        (hoursCol.layoutParams as LinearLayout.LayoutParams).marginEnd = gap
+        row.addView(hoursCol)
+        row.addView(minsCol)
+        container.addView(row)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Custom Duration")
+            .setView(container)
+            .setPositiveButton("Set") { _, _ ->
+                val hours = etHours.text.toString().toIntOrNull()?.coerceIn(0, 24) ?: 0
+                val mins = etMinutes.text.toString().toIntOrNull()?.coerceIn(0, 59) ?: 0
+                val totalMinutes = (hours * 60 + mins).coerceIn(0, 24 * 60)
+                settings = settings.copy(durationMinutes = totalMinutes)
+                captureService?.updateSettings(settings)
+                renderDurationChips()
+            }
+            .setNegativeButton("Cancel") { _, _ ->
+                renderDurationChips()
+            }
+            .setOnCancelListener {
+                renderDurationChips()
+            }
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.window?.decorView?.setBackgroundColor(surfaceBg)
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(textPrimary)
+            val accent = ContextCompat.getColor(this, R.color.night_red_bright)
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(textSecondary)
+        }
+        dialog.show()
+    }
+
+    private fun formatDurationMinutes(minutes: Int): String {
+        if (minutes <= 0) return "∞"
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            h > 0 && m > 0 -> "${h}h ${m}m"
+            h > 0 -> "${h}h"
+            else -> "${m}m"
+        }
     }
 
     private fun <T> populateChipRow(
@@ -589,7 +740,12 @@ class StarTrailsActivity : AppCompatActivity() {
             ""
         }
         tvStatus.text = (st.errorMessage ?: st.statusMessage) + remText
-        val counterText = "${st.frameCount} frames • ${formatDuration(st.elapsedSeconds)}"
+        val timeText = if (st.targetDurationSeconds != null) {
+            "${formatDuration(st.elapsedSeconds)} / ${formatDuration(st.targetDurationSeconds)}"
+        } else {
+            formatDuration(st.elapsedSeconds)
+        }
+        val counterText = "${st.frameCount} frames • $timeText"
         tvCounters.text = counterText
         tvStealthStats.text = "$counterText\n${st.statusMessage}"
 
@@ -630,9 +786,24 @@ class StarTrailsActivity : AppCompatActivity() {
     private fun setStealthMode(enabled: Boolean) {
         isStealthMode = enabled
         stealthOverlay.visibility = if (enabled) View.VISIBLE else View.GONE
+        applyDisplayMode()
+    }
+
+    private fun applyDisplayMode() {
+        val shouldDimAndStayAwake = isStealthMode || settings.dimAndKeepUnlocked
+        if (shouldDimAndStayAwake) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         val lp = window.attributes
-        lp.screenBrightness = if (enabled) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        lp.screenBrightness = if (shouldDimAndStayAwake) {
+            0.01f
+        } else {
+            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
         window.attributes = lp
+        mainContent.alpha = if (settings.dimAndKeepUnlocked && !isStealthMode) 0.45f else 1.0f
     }
 
     private fun formatExp(sec: Double): String {

@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -35,8 +36,10 @@ class RedLightActivity : AppCompatActivity() {
     private lateinit var btnToggleRedFilter: Button
     private lateinit var seekIntensity: SeekBar
     private lateinit var presetGroup: LinearLayout
+    private lateinit var switchKeepUnlockedDim: SwitchCompat
 
     private var pendingEnableAfterOverlayPermission = false
+    private var isUpdatingSwitch = false
     private val presetButtons = mutableListOf<Pair<Button, Int>>()
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -60,6 +63,7 @@ class RedLightActivity : AppCompatActivity() {
         btnToggleRedFilter = findViewById(R.id.btnToggleRedFilter)
         seekIntensity = findViewById(R.id.seekIntensity)
         presetGroup = findViewById(R.id.presetGroup)
+        switchKeepUnlockedDim = findViewById(R.id.switchKeepUnlockedDim)
 
         applySystemBarInsets()
         setupPresets()
@@ -73,7 +77,11 @@ class RedLightActivity : AppCompatActivity() {
         if (pendingEnableAfterOverlayPermission) {
             pendingEnableAfterOverlayPermission = false
             if (Settings.canDrawOverlays(this)) {
-                RedFilterService.start(this, RedFilterService.intensity.value)
+                RedFilterService.start(
+                    this,
+                    RedFilterService.intensity.value,
+                    RedFilterService.keepUnlockedDim.value
+                )
             } else {
                 Toast.makeText(this, "Overlay permission not granted", Toast.LENGTH_SHORT).show()
             }
@@ -144,6 +152,28 @@ class RedLightActivity : AppCompatActivity() {
         }
     }
 
+    private fun startFilterOrRequestOverlayPermission() {
+        if (Settings.canDrawOverlays(this)) {
+            RedFilterService.start(
+                this,
+                RedFilterService.intensity.value,
+                RedFilterService.keepUnlockedDim.value
+            )
+        } else {
+            pendingEnableAfterOverlayPermission = true
+            Toast.makeText(
+                this,
+                "Allow 'Display over other apps' for Chai's Red Light Filter",
+                Toast.LENGTH_LONG
+            ).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
+
     private fun setupListeners() {
         btnBack.setOnClickListener {
             finish()
@@ -152,20 +182,8 @@ class RedLightActivity : AppCompatActivity() {
         btnToggleRedFilter.setOnClickListener {
             if (RedFilterService.isEnabled.value) {
                 RedFilterService.stop(this)
-            } else if (Settings.canDrawOverlays(this)) {
-                RedFilterService.start(this, RedFilterService.intensity.value)
             } else {
-                pendingEnableAfterOverlayPermission = true
-                Toast.makeText(
-                    this,
-                    "Allow 'Display over other apps' for Chai's Red Light Filter",
-                    Toast.LENGTH_LONG
-                ).show()
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
+                startFilterOrRequestOverlayPermission()
             }
         }
 
@@ -179,6 +197,14 @@ class RedLightActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+
+        switchKeepUnlockedDim.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingSwitch) return@setOnCheckedChangeListener
+            RedFilterService.setKeepUnlockedDim(this, isChecked)
+            if (isChecked && !RedFilterService.isEnabled.value) {
+                startFilterOrRequestOverlayPermission()
+            }
+        }
     }
 
     private fun observeState() {
@@ -186,26 +212,47 @@ class RedLightActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     RedFilterService.isEnabled.collect { enabled ->
-                        renderUi(enabled, RedFilterService.intensity.value)
+                        renderUi(
+                            enabled,
+                            RedFilterService.intensity.value,
+                            RedFilterService.keepUnlockedDim.value
+                        )
                     }
                 }
                 launch {
                     RedFilterService.intensity.collect { level ->
-                        renderUi(RedFilterService.isEnabled.value, level)
+                        renderUi(
+                            RedFilterService.isEnabled.value,
+                            level,
+                            RedFilterService.keepUnlockedDim.value
+                        )
+                    }
+                }
+                launch {
+                    RedFilterService.keepUnlockedDim.collect { keepDim ->
+                        renderUi(
+                            RedFilterService.isEnabled.value,
+                            RedFilterService.intensity.value,
+                            keepDim
+                        )
                     }
                 }
             }
         }
     }
 
-    private fun renderUi(enabled: Boolean, level: Int) {
+    private fun renderUi(enabled: Boolean, level: Int, keepDim: Boolean) {
         val activeBg = ContextCompat.getColor(this, R.color.night_red_primary)
         val activeBright = ContextCompat.getColor(this, R.color.night_red_bright)
         val subtleBg = ContextCompat.getColor(this, R.color.night_red_subtle)
         val textPrimary = ContextCompat.getColor(this, R.color.night_text_primary)
         val textSecondary = ContextCompat.getColor(this, R.color.night_text_secondary)
 
-        tvFilterState.text = if (enabled) "SYSTEM OVERLAY ACTIVE" else "FILTER OFF"
+        tvFilterState.text = when {
+            enabled && keepDim -> "OVERLAY ACTIVE • DIM & UNLOCKED"
+            enabled -> "SYSTEM OVERLAY ACTIVE"
+            else -> "FILTER OFF"
+        }
         tvFilterState.setTextColor(if (enabled) activeBright else textSecondary)
         tvIntensityBig.text = "$level%"
 
@@ -222,6 +269,12 @@ class RedLightActivity : AppCompatActivity() {
         val targetProgress = (level - 10).coerceIn(0, 80)
         if (seekIntensity.progress != targetProgress) {
             seekIntensity.progress = targetProgress
+        }
+
+        if (switchKeepUnlockedDim.isChecked != keepDim) {
+            isUpdatingSwitch = true
+            switchKeepUnlockedDim.isChecked = keepDim
+            isUpdatingSwitch = false
         }
 
         for ((btn, value) in presetButtons) {

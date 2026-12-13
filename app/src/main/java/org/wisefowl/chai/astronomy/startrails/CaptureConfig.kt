@@ -47,7 +47,8 @@ data class CaptureSettings(
     val blendMode: BlendMode = BlendMode.LIGHTEN,
     val startDelaySeconds: Int = 5,
     val durationMinutes: Int = 0, // 0 = continuous until manually stopped
-    val saveIndividualFrames: Boolean = false
+    val saveIndividualFrames: Boolean = false,
+    val dimAndKeepUnlocked: Boolean = false
 )
 
 data class CaptureState(
@@ -55,6 +56,7 @@ data class CaptureState(
     val frameCount: Int = 0,
     val countdownRemainingSec: Int = 0,
     val elapsedSeconds: Long = 0L,
+    val targetDurationSeconds: Long? = null,
     val currentExposureProgress: Float = 0f,
     val currentExposureRemainingSec: Double = 0.0,
     val previewBitmap: Bitmap? = null,

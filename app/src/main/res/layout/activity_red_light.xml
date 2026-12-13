@@ -181,6 +181,49 @@
                     android:orientation="horizontal" />
             </LinearLayout>
 
+            <!-- Dim & Keep Unlocked Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_night_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="18dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Dim display &amp; keep unlocked"
+                        android:textColor="@color/night_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingMultiplier="1.25"
+                        android:text="Lowers display brightness to minimum and prevents auto-lock while active so the lock screen won't flash."
+                        android:textColor="@color/night_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchKeepUnlockedDim"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:thumbTint="@color/night_red_bright"
+                    android:trackTint="@color/night_red_subtle" />
+            </LinearLayout>
+
             <!-- Usage & Field Tips Card -->
             <LinearLayout
                 android:layout_width="match_parent"

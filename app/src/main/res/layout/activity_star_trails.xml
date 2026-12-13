@@ -412,9 +412,10 @@
                         android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/tvDurationLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="DURATION"
+                            android:text="DURATION: ∞"
                             android:textColor="@color/night_text_secondary"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -442,6 +443,16 @@
                     android:layout_marginTop="4dp"
                     android:buttonTint="@color/night_red_primary"
                     android:text="Also save individual frames (for timelapse / restacking)"
+                    android:textColor="@color/night_text_secondary"
+                    android:textSize="12sp" />
+
+                <!-- Dim Display & Keep Unlocked Toggle -->
+                <CheckBox
+                    android:id="@+id/cbDimKeepUnlocked"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="@color/night_red_primary"
+                    android:text="Dim display &amp; keep phone unlocked"
                     android:textColor="@color/night_text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>

@@ -1,5 +1,6 @@
 package org.wisefowl.chai.astronomy.redlight
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,6 +14,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.View
@@ -34,9 +36,11 @@ class RedFilterService : Service() {
         const val ACTION_UPDATE = "org.wisefowl.chai.RED_FILTER_UPDATE"
         const val ACTION_STOP = "org.wisefowl.chai.RED_FILTER_STOP"
         const val EXTRA_INTENSITY = "extra_intensity" // 10..90
+        const val EXTRA_KEEP_UNLOCKED_DIM = "extra_keep_unlocked_dim"
 
         private const val PREFS_NAME = "chai_red_filter"
         private const val KEY_INTENSITY = "intensity"
+        private const val KEY_KEEP_UNLOCKED_DIM = "keep_unlocked_dim"
         private const val DEFAULT_INTENSITY = 55
 
         private const val CHANNEL_ID = "chai_red_filter"
@@ -48,11 +52,15 @@ class RedFilterService : Service() {
         private val _intensity = MutableStateFlow(DEFAULT_INTENSITY)
         val intensity: StateFlow<Int> = _intensity.asStateFlow()
 
+        private val _keepUnlockedDim = MutableStateFlow(false)
+        val keepUnlockedDim: StateFlow<Boolean> = _keepUnlockedDim.asStateFlow()
+
         fun loadSavedIntensity(context: Context): Int {
-            val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getInt(KEY_INTENSITY, DEFAULT_INTENSITY)
-                .coerceIn(10, 90)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val saved = prefs.getInt(KEY_INTENSITY, DEFAULT_INTENSITY).coerceIn(10, 90)
+            val savedKeepDim = prefs.getBoolean(KEY_KEEP_UNLOCKED_DIM, false)
             _intensity.value = saved
+            _keepUnlockedDim.value = savedKeepDim
             return saved
         }
 
@@ -63,12 +71,27 @@ class RedFilterService : Service() {
                 .apply()
         }
 
-        fun start(context: Context, intensity: Int = loadSavedIntensity(context)) {
+        private fun persistKeepUnlockedDim(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_KEEP_UNLOCKED_DIM, enabled)
+                .apply()
+        }
+
+        fun start(
+            context: Context,
+            intensity: Int = loadSavedIntensity(context),
+            keepUnlockedDim: Boolean = _keepUnlockedDim.value
+        ) {
             val clamped = intensity.coerceIn(10, 90)
             persistIntensity(context, clamped)
+            persistKeepUnlockedDim(context, keepUnlockedDim)
+            _intensity.value = clamped
+            _keepUnlockedDim.value = keepUnlockedDim
             val intent = Intent(context, RedFilterService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_INTENSITY, clamped)
+                putExtra(EXTRA_KEEP_UNLOCKED_DIM, keepUnlockedDim)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -85,6 +108,19 @@ class RedFilterService : Service() {
             val intent = Intent(context, RedFilterService::class.java).apply {
                 action = ACTION_UPDATE
                 putExtra(EXTRA_INTENSITY, clamped)
+                putExtra(EXTRA_KEEP_UNLOCKED_DIM, _keepUnlockedDim.value)
+            }
+            context.startService(intent)
+        }
+
+        fun setKeepUnlockedDim(context: Context, enabled: Boolean) {
+            _keepUnlockedDim.value = enabled
+            persistKeepUnlockedDim(context, enabled)
+            if (!_isEnabled.value) return
+            val intent = Intent(context, RedFilterService::class.java).apply {
+                action = ACTION_UPDATE
+                putExtra(EXTRA_INTENSITY, _intensity.value)
+                putExtra(EXTRA_KEEP_UNLOCKED_DIM, enabled)
             }
             context.startService(intent)
         }
@@ -109,6 +145,7 @@ class RedFilterService : Service() {
 
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
+    private var screenDimWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -123,6 +160,7 @@ class RedFilterService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 removeOverlay()
+                releaseScreenDimWakeLock()
                 _isEnabled.value = false
                 requestTileSync(this)
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -131,27 +169,36 @@ class RedFilterService : Service() {
             }
             ACTION_UPDATE -> {
                 val level = intent.getIntExtra(EXTRA_INTENSITY, _intensity.value).coerceIn(10, 90)
+                val keepDim = intent.getBooleanExtra(EXTRA_KEEP_UNLOCKED_DIM, _keepUnlockedDim.value)
                 _intensity.value = level
+                _keepUnlockedDim.value = keepDim
                 persistIntensity(this, level)
-                overlayView?.setBackgroundColor(computeFilterColor(level))
+                persistKeepUnlockedDim(this, keepDim)
                 if (_isEnabled.value) {
-                    updateNotification(level)
+                    showOrUpdateOverlay(level, keepDim)
+                    updateNotification(level, keepDim)
                     requestTileSync(this)
                 }
             }
             else -> {
                 if (!Settings.canDrawOverlays(this)) {
+                    releaseScreenDimWakeLock()
                     _isEnabled.value = false
                     requestTileSync(this)
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                val level = intent?.getIntExtra(EXTRA_INTENSITY, loadSavedIntensity(this))?.coerceIn(10, 90)
-                    ?: loadSavedIntensity(this)
+                val savedLevel = loadSavedIntensity(this)
+                val level = intent?.getIntExtra(EXTRA_INTENSITY, savedLevel)?.coerceIn(10, 90)
+                    ?: savedLevel
+                val keepDim = intent?.getBooleanExtra(EXTRA_KEEP_UNLOCKED_DIM, _keepUnlockedDim.value)
+                    ?: _keepUnlockedDim.value
                 _intensity.value = level
+                _keepUnlockedDim.value = keepDim
                 persistIntensity(this, level)
-                promoteToForeground(level)
-                showOrUpdateOverlay(level)
+                persistKeepUnlockedDim(this, keepDim)
+                promoteToForeground(level, keepDim)
+                showOrUpdateOverlay(level, keepDim)
                 _isEnabled.value = overlayView != null
                 requestTileSync(this)
             }
@@ -161,32 +208,34 @@ class RedFilterService : Service() {
 
     override fun onDestroy() {
         removeOverlay()
+        releaseScreenDimWakeLock()
         _isEnabled.value = false
         requestTileSync(this)
         super.onDestroy()
     }
 
-    private fun showOrUpdateOverlay(level: Int) {
-        val color = computeFilterColor(level)
-        if (overlayView != null) {
-            overlayView?.setBackgroundColor(color)
-            return
+    private fun buildOverlayParams(keepAwakeDim: Boolean): WindowManager.LayoutParams {
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+        if (keepAwakeDim) {
+            flags = flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         }
 
-        val view = View(this).apply {
-            setBackgroundColor(color)
-        }
-
-        val params = WindowManager.LayoutParams(
+        return WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            flags,
             PixelFormat.TRANSLUCENT
         ).apply {
+            screenBrightness = if (keepAwakeDim) {
+                0.01f
+            } else {
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -198,12 +247,34 @@ class RedFilterService : Service() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+    }
+
+    private fun showOrUpdateOverlay(level: Int, keepAwakeDim: Boolean) {
+        val color = computeFilterColor(level)
+        val params = buildOverlayParams(keepAwakeDim)
+
+        val existing = overlayView
+        if (existing != null) {
+            existing.setBackgroundColor(color)
+            try {
+                windowManager?.updateViewLayout(existing, params)
+            } catch (_: Exception) {
+            }
+            syncScreenDimWakeLock(keepAwakeDim)
+            return
+        }
+
+        val view = View(this).apply {
+            setBackgroundColor(color)
+        }
 
         try {
             windowManager?.addView(view, params)
             overlayView = view
+            syncScreenDimWakeLock(keepAwakeDim)
         } catch (_: Exception) {
             overlayView = null
+            releaseScreenDimWakeLock()
             _isEnabled.value = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -217,6 +288,37 @@ class RedFilterService : Service() {
         } catch (_: Exception) {
         }
         overlayView = null
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("WakelockTimeout")
+    private fun syncScreenDimWakeLock(enabled: Boolean) {
+        if (!enabled) {
+            releaseScreenDimWakeLock()
+            return
+        }
+        if (screenDimWakeLock?.isHeld == true) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            screenDimWakeLock = pm.newWakeLock(
+                PowerManager.SCREEN_DIM_WAKE_LOCK,
+                "Chai::RedFilterDimLock"
+            ).apply {
+                setReferenceCounted(false)
+                acquire(6 * 60 * 60 * 1000L) // 6-hour safety ceiling
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseScreenDimWakeLock() {
+        try {
+            if (screenDimWakeLock?.isHeld == true) {
+                screenDimWakeLock?.release()
+            }
+        } catch (_: Exception) {
+        }
+        screenDimWakeLock = null
     }
 
     /**
@@ -241,7 +343,7 @@ class RedFilterService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(level: Int): Notification {
+    private fun buildNotification(level: Int, keepAwakeDim: Boolean): Notification {
         val openIntent = Intent(this, RedLightActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -262,18 +364,24 @@ class RedFilterService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val subtitle = if (keepAwakeDim) {
+            "Night-vision overlay • Display dimmed & kept unlocked"
+        } else {
+            "Night-vision overlay enabled across all apps"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_module_redlight)
             .setContentTitle("Red Light Filter Active ($level%)")
-            .setContentText("Night-vision overlay enabled across all apps")
+            .setContentText(subtitle)
             .setOngoing(true)
             .setContentIntent(openPi)
             .addAction(0, "Turn Off", stopPi)
             .build()
     }
 
-    private fun promoteToForeground(level: Int) {
-        val notification = buildNotification(level)
+    private fun promoteToForeground(level: Int, keepAwakeDim: Boolean) {
+        val notification = buildNotification(level, keepAwakeDim)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIFICATION_ID,
@@ -285,8 +393,8 @@ class RedFilterService : Service() {
         }
     }
 
-    private fun updateNotification(level: Int) {
+    private fun updateNotification(level: Int, keepAwakeDim: Boolean) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(NOTIFICATION_ID, buildNotification(level))
+        manager.notify(NOTIFICATION_ID, buildNotification(level, keepAwakeDim))
     }
 }

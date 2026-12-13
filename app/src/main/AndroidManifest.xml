@@ -34,7 +34,6 @@
         <activity
             android:name=".astronomy.startrails.StarTrailsActivity"
             android:exported="false"
-            android:keepScreenOn="true"
             android:parentActivityName=".MainActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Chai.Astronomy" />

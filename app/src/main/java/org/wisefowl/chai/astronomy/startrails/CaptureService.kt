@@ -277,8 +277,13 @@ class CaptureService : Service() {
                 ensureCameraOpen(caps, includePreview = false)
 
                 val startTimeMs = System.currentTimeMillis()
-                val maxDurationMs = if (settings.durationMinutes > 0) {
-                    settings.durationMinutes * 60_000L
+                val targetDurationSec = if (settings.durationMinutes > 0) {
+                    settings.durationMinutes * 60L
+                } else {
+                    null
+                }
+                val maxDurationMs = if (targetDurationSec != null) {
+                    targetDurationSec * 1000L
                 } else {
                     Long.MAX_VALUE
                 }
@@ -289,6 +294,7 @@ class CaptureService : Service() {
                         status = CaptureStatus.CAPTURING,
                         frameCount = 0,
                         elapsedSeconds = 0L,
+                        targetDurationSeconds = targetDurationSec,
                         countdownRemainingSec = 0,
                         lastSavedLabel = null,
                         statusMessage = "Capturing frame 1..."
@@ -309,7 +315,12 @@ class CaptureService : Service() {
                             statusMessage = "Exposing frame ${framesCaptured + 1} (${formatExp(exposureSec)})..."
                         )
                     }
-                    updateNotification("Frame ${framesCaptured + 1} • ${formatDuration(elapsedSec)}")
+                    val durationLabel = if (targetDurationSec != null) {
+                        "${formatDuration(elapsedSec)} / ${formatDuration(targetDurationSec)}"
+                    } else {
+                        formatDuration(elapsedSec)
+                    }
+                    updateNotification("Frame ${framesCaptured + 1} • $durationLabel")
 
                     val tickerJob = launchExposureTicker(exposureSec, startTimeMs)
                     val jpegBytes = captureSingleManualFrame(caps, settings)
@@ -399,6 +410,7 @@ class CaptureService : Service() {
         setState {
             it.copy(
                 status = CaptureStatus.IDLE,
+                targetDurationSeconds = null,
                 currentExposureProgress = 0f,
                 currentExposureRemainingSec = 0.0,
                 lastSavedLabel = savedPath ?: it.lastSavedLabel,
