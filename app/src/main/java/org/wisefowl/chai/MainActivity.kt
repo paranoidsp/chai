@@ -17,6 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.wisefowl.chai.astronomy.redlight.RedFilterService
 import org.wisefowl.chai.astronomy.startrails.CaptureService
+import org.wisefowl.chai.changelog.ChangelogActivity
 import org.wisefowl.chai.module.ChaiModule
 import org.wisefowl.chai.module.ModuleRegistry
 
@@ -52,8 +53,8 @@ class MainActivity : AppCompatActivity() {
         val headerPadTop = (18 * dp).toInt()
         val headerPadBottom = (14 * dp).toInt()
         val footerPadH = (20 * dp).toInt()
-        val footerPadTop = (8 * dp).toInt()
-        val footerPadBottom = (14 * dp).toInt()
+        val footerPadTop = (12 * dp).toInt()
+        val footerPadBottom = (16 * dp).toInt()
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
             val bars = insets.getInsets(
@@ -82,7 +83,10 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             "1.0.0"
         }
-        tvFooterVersion.text = "Chai v$versionName • Offline-first"
+        tvFooterVersion.text = "Chai v$versionName  •  Changelog ›"
+        tvFooterVersion.setOnClickListener {
+            startActivity(Intent(this, ChangelogActivity::class.java))
+        }
     }
 
     private fun populateSections() {

@@ -7,6 +7,7 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
 - **Hub & Registry (`org.wisefowl.chai`)**
   - `app/src/main/java/org/wisefowl/chai/MainActivity.kt` — Warm dark home hub displaying categorized sections, module cards, and live status badges for running background modules.
   - `app/src/main/java/org/wisefowl/chai/module/ModuleRegistry.kt` — Central declarative list of `ChaiSection`s and `ChaiModule`s. Add new sections/modules here.
+  - `app/src/main/java/org/wisefowl/chai/changelog/ChangelogActivity.kt` & `ChangelogParser.kt` — In-app release history viewer automatically populated from root `CHANGELOG.md` bundled into APK assets at build time.
 - **Astronomy → Star Trails (`org.wisefowl.chai.astronomy.startrails`)**
   - `CameraInfoProvider.kt` — Queries Camera2 back camera capabilities (exposure range, ISO range, zoom ratio range, OIS, optimal ~12MP 4:3 JPEG capture size).
   - `CaptureConfig.kt` — `BlendMode`, `CaptureStatus`, `CameraCapabilities`, `CaptureSettings`, `CaptureState`.
@@ -48,6 +49,7 @@ apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-relea
 - Regular commits go directly to `master` without tags.
 - Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which signs the APK using GitHub Actions secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and publishes `Chai-vX.Y.Z.apk` to GitHub Releases for automatic Obtainium updates.
 - Before creating a release tag:
-  1. Bump `versionCode` (integer) and `versionName` (matching the tag without `v`) in `app/build.gradle.kts`.
-  2. Commit to `master`, then tag and push (`git tag vX.Y.Z && git push origin master vX.Y.Z`).
+  1. Add the new release entry to `CHANGELOG.md` (automatically bundled into the in-app Changelog).
+  2. Bump `versionCode` (integer) and `versionName` (matching the tag without `v`) in `app/build.gradle.kts`.
+  3. Commit to `master`, then tag and push (`git tag vX.Y.Z && git push origin master vX.Y.Z`).
 - **Never commit keystores, `signing.env`, or `local.properties`.** Local release keystore backup lives outside the repo at `~/.config/chai/`.

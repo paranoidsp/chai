@@ -45,6 +45,12 @@
             android:parentActivityName=".MainActivity"
             android:theme="@style/Theme.Chai.Astronomy" />
 
+        <activity
+            android:name=".changelog.ChangelogActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:theme="@style/Theme.Chai" />
+
         <service
             android:name=".astronomy.startrails.CaptureService"
             android:exported="false"

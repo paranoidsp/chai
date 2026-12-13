@@ -48,3 +48,8 @@ gradle assembleRelease --no-daemon
 ```
 
 Without release keystore env vars (`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), local builds fall back to Android debug signing.
+
+## Changelog & License
+
+- Release history is tracked in [`CHANGELOG.md`](CHANGELOG.md) and viewable directly inside the app via the footer on the Chai home screen.
+- Licensed under the [MIT License](LICENSE).

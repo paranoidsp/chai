@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to **Chai** are documented here and bundled directly inside the app.
+
+## v1.0.2 — 2026-12-13
+- Added in-app **Changelog** screen accessible from the Chai home footer, powered directly by `CHANGELOG.md`.
+- Added MIT `LICENSE`.
+
+## v1.0.1 — 2026-12-13
+- Fixed **Red Light Filter** overlay stopping above the bottom gesture navigation bar on Android 11+ (`fitInsetsTypes = 0` so the tint covers edge-to-edge).
+
+## v1.0.0 — 2026-12-13
+- Initial modular release of **Chai** (`org.wisefowl.chai`) with warm dark hub and live status badges.
+- Added **Astronomy → Star Trails** module: manual Camera2 live-stacked long exposures (Lighten & Comet modes), 0.5x UW / 1x Main lens switching, optical infinity lock, test shot preview, `DIM` stealth mode, and periodic auto-save to `Pictures/Chai/StarTrails/`.
+- Added **Astronomy → Red Light Filter** module: system-wide night-vision screen overlay (`10%`–`90%` intensity + presets), remembered intensity, persistent Turn Off notification, and Quick Settings tile.
+- Configured persistent APK release signing, tagged GitHub Releases workflow, and Obtainium auto-update support.

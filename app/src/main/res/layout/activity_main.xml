@@ -86,18 +86,21 @@
             android:paddingBottom="24dp" />
     </ScrollView>
 
-    <!-- Footer -->
+    <!-- Footer (tappable to open Changelog) -->
     <TextView
         android:id="@+id/tvFooterVersion"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
         android:fontFamily="monospace"
         android:gravity="center"
         android:paddingHorizontal="20dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="14dp"
-        android:text="Chai • Offline"
-        android:textColor="@color/chai_text_muted"
-        android:textSize="11sp" />
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp"
+        android:text="Chai • Changelog ›"
+        android:textColor="@color/chai_text_secondary"
+        android:textSize="12sp" />
 
 </LinearLayout>
