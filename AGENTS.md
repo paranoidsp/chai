@@ -20,7 +20,7 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
 
 ## Key Implementation Rules
 
-- **Modular growth:** Keep each feature self-contained under `org.wisefowl.chai.<section>.<module>` and register it in `ModuleRegistry`. Keep `CAMERA` and other module-specific hardware features `android:required="false"` in `AndroidManifest.xml` and request permissions lazily inside each module.
+- **In-repo modular growth:** Commit all modules directly into this repo under `org.wisefowl.chai.<section>.<module>` and register them in `ModuleRegistry`. Do **not** over-engineer dynamic/external plugin loading (that may only happen much later); instead keep module boundaries clean and self-contained, keep `CAMERA` and other module-specific hardware features `android:required="false"` in `AndroidManifest.xml`, and request permissions lazily inside each module.
 - **Edge-to-edge insets:** Always apply `WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()` padding on every activity so top/bottom controls never collide with Pixel status bars, camera cutouts, or gesture navigation bars.
 - **Camera2 manual pipeline (Star Trails):** Keep `CONTROL_MODE = CONTROL_MODE_AUTO` while locking `CONTROL_AE_MODE_OFF`, `CONTROL_AF_MODE_OFF`, and `CONTROL_AWB_MODE_DAYLIGHT` (setting `CONTROL_MODE_OFF` disables color correction and causes green-tinted frames). Always disable OIS and video stabilization during capture.
 - **Coroutine cleanup:** Any session finalization/saving in `finally` blocks must run inside `withContext(NonCancellable)` so user-initiated cancellation never aborts saving or leaves the UI stuck.
