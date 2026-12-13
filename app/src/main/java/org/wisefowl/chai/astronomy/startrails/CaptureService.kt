@@ -307,6 +307,8 @@ class CaptureService : Service() {
                         targetDurationSeconds = targetDurationSec,
                         countdownRemainingSec = 0,
                         lastSavedLabel = null,
+                        lastSavedUri = null,
+                        lastSavedFramesFolder = null,
                         statusMessage = "Capturing frame 1..."
                     )
                 }
@@ -355,8 +357,12 @@ class CaptureService : Service() {
                             saveIndividualFrame = settings.saveIndividualFrames
                         )
                         var savedPath = _state.value.lastSavedLabel
+                        var savedUri = _state.value.lastSavedUri
                         if (shouldCheckpoint) {
-                            stacker.saveStackedOutput()?.let { savedPath = it.relativePath }
+                            stacker.saveStackedOutput()?.let {
+                                savedPath = it.relativePath
+                                savedUri = it.uri.toString()
+                            }
                         }
                         val nowElapsed = (System.currentTimeMillis() - startTimeMs) / 1000L
                         setState {
@@ -364,7 +370,9 @@ class CaptureService : Service() {
                                 frameCount = stacker.getFrameCount(),
                                 elapsedSeconds = nowElapsed,
                                 previewBitmap = preview ?: it.previewBitmap,
-                                lastSavedLabel = savedPath
+                                lastSavedLabel = savedPath,
+                                lastSavedUri = savedUri,
+                                lastSavedFramesFolder = stacker.getFramesFolderPath()
                             )
                         }
                     }
@@ -474,6 +482,8 @@ class CaptureService : Service() {
                 currentExposureProgress = 0f,
                 currentExposureRemainingSec = 0.0,
                 lastSavedLabel = savedPath ?: it.lastSavedLabel,
+                lastSavedUri = savedOutput?.uri?.toString() ?: it.lastSavedUri,
+                lastSavedFramesFolder = framesFolder ?: it.lastSavedFramesFolder,
                 statusMessage = savedSummary
             )
         }

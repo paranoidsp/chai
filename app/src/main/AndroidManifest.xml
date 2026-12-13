@@ -45,6 +45,12 @@
             android:theme="@style/Theme.Chai.Astronomy" />
 
         <activity
+            android:name=".astronomy.lab.StackTimelapseActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:theme="@style/Theme.Chai.Astronomy" />
+
+        <activity
             android:name=".astronomy.redlight.RedLightActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity"

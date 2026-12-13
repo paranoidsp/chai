@@ -15,6 +15,10 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
   - `CaptureService.kt` — `ForegroundService` (`camera`) + `PARTIAL_WAKE_LOCK` owning the Camera2 session, capture loop, `StateFlow<CaptureState>`, and `activeSummary` badge state.
   - `StarTrailsActivity.kt` — Red night-vision UI, dynamic hardware-clamped controls, custom duration picker, dim/keep-unlocked toggle, test shot preview, quick red-filter toggle, `DIM` stealth mode, and history launcher.
   - `CaptureHistoryStore.kt` & `CaptureHistoryActivity.kt` — Persistent JSON capture log (`filesDir/startrails_history.json`) storing settings, output URIs/paths, and per-capture intermediate frame folders (`Pictures/Chai/StarTrails/StarTrails_<timestamp>/`), with thumbnail viewer and settings reuse.
+- **Astronomy → Stack & Timelapse (`org.wisefowl.chai.astronomy.lab`)**
+  - `ImageSourceLoader.kt` — Discovers Star Trails frame folders via `MediaStore`, loads SAF folders (`DocumentsContract`) or multi-picked images with natural filename sorting.
+  - `MediaLabProcessor.kt` — Offline Lighten/Comet JPEG restacker (`Pictures/Chai/StarTrails/`) and `MediaCodec` (`COLOR_FormatSurface`) + `MediaMuxer` H.264 MP4 encoder (`Movies/Chai/Timelapses/`) supporting standard timelapses and cumulative growing star trails videos.
+  - `StackTimelapseActivity.kt` — Night-vision UI with source pickers, frame-range trimming, live preview, and clickable output file/folder links.
 - **Astronomy → Red Light Filter (`org.wisefowl.chai.astronomy.redlight`)**
   - `RedFilterService.kt` — `ForegroundService` (`specialUse`) rendering a `TYPE_APPLICATION_OVERLAY` night-vision screen tint across all apps with persisted intensity (`SharedPreferences`).
   - `RedFilterTileService.kt` — Quick Settings `TileService` for one-tap toggling from the system shade.

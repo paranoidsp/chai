@@ -61,6 +61,8 @@ data class CaptureState(
     val currentExposureRemainingSec: Double = 0.0,
     val previewBitmap: Bitmap? = null,
     val lastSavedLabel: String? = null,
+    val lastSavedUri: String? = null,
+    val lastSavedFramesFolder: String? = null,
     val statusMessage: String = "Ready",
     val errorMessage: String? = null
 )

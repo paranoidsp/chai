@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.wisefowl.chai.R
+import org.wisefowl.chai.astronomy.lab.StackTimelapseActivity
+import org.wisefowl.chai.util.PathOpener
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -131,6 +133,7 @@ class CaptureHistoryActivity : AppCompatActivity() {
         val tvOutputPath = card.findViewById<TextView>(R.id.tvOutputPath)
         val tvFramesFolder = card.findViewById<TextView>(R.id.tvFramesFolder)
         val btnOpenPhoto = card.findViewById<Button>(R.id.btnOpenPhoto)
+        val btnOpenInLab = card.findViewById<Button>(R.id.btnOpenInLab)
         val btnReuseSettings = card.findViewById<Button>(R.id.btnReuseSettings)
         val btnRemoveEntry = card.findViewById<Button>(R.id.btnRemoveEntry)
 
@@ -147,26 +150,45 @@ class CaptureHistoryActivity : AppCompatActivity() {
         }
         tvStatusMeta.text = "$targetStr • Delay ${entry.startDelaySeconds}s • ${entry.status}"
 
+        val uriStr = entry.outputUri
+        val parsedUri = uriStr?.let { Uri.parse(it) }
+
         if (entry.outputPath != null) {
-            tvOutputPath.text = entry.outputPath
+            PathOpener.styleAsLink(tvOutputPath, entry.outputPath) {
+                if (parsedUri != null) {
+                    PathOpener.openImage(this, parsedUri)
+                } else {
+                    PathOpener.openFolder(this, "Pictures/Chai/StarTrails")
+                }
+            }
             tvOutputPath.visibility = View.VISIBLE
         } else {
             tvOutputPath.visibility = View.GONE
         }
 
         if (entry.framesFolderPath != null && entry.savedRawFrameCount > 0) {
-            tvFramesFolder.text = "Frames (${entry.savedRawFrameCount}): ${entry.framesFolderPath}/"
+            val folderPath = entry.framesFolderPath
+            PathOpener.styleAsLink(tvFramesFolder, "Frames (${entry.savedRawFrameCount}): $folderPath/") {
+                PathOpener.openFolder(this, folderPath)
+            }
             tvFramesFolder.visibility = View.VISIBLE
+            btnOpenInLab.visibility = View.VISIBLE
+            btnOpenInLab.setOnClickListener {
+                startActivity(
+                    Intent(this, StackTimelapseActivity::class.java).apply {
+                        putExtra(StackTimelapseActivity.EXTRA_PRELOAD_FOLDER, folderPath)
+                    }
+                )
+            }
         } else {
             tvFramesFolder.visibility = View.GONE
+            btnOpenInLab.visibility = View.GONE
         }
 
-        val uriStr = entry.outputUri
-        if (uriStr != null) {
+        if (parsedUri != null) {
             btnOpenPhoto.visibility = View.VISIBLE
-            val uri = Uri.parse(uriStr)
-            loadThumbnailAsync(uri, ivThumb)
-            val openClick = View.OnClickListener { openImageUri(uri) }
+            loadThumbnailAsync(parsedUri, ivThumb)
+            val openClick = View.OnClickListener { PathOpener.openImage(this, parsedUri) }
             btnOpenPhoto.setOnClickListener(openClick)
             ivThumb.setOnClickListener(openClick)
         } else {

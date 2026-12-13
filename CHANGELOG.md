@@ -2,6 +2,11 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.1.0 — 2026-12-13
+- Added **Astronomy → Stack & Timelapse** module: combine existing saved capture folders, any folder on your phone, or multi-selected images offline into **Star Trails (JPG)** (Lighten or Short/Med/Long Comet), **Timelapse (MP4)**, or **Growing Trails (MP4)** (`15 / 24 / 30 / 60 fps`, `1080p / 4K`), with frame-range trimming (`From #` → `To #`) and live preview.
+- Added one-tap **TRAIL/MP4** button on Star Trails History cards with saved raw frames to open them directly in Stack & Timelapse.
+- Made all image, video, and folder paths clickable across Star Trails, Capture History, and Stack & Timelapse (opens images/videos in Gallery and folders directly in Android Files).
+
 ## v1.0.6 — 2026-12-13
 - Removed `screenBrightness = 0.01f` override in OLED Screen-Off mode so Pixel's ultra-low night brightness / Extra Dim is never overridden upward (pure `#000000` OLED blackout emits zero light at any brightness level).
 

@@ -19,8 +19,10 @@ Personal modular offline Android toolkit built for Google Pixel phones (Pixel 8 
 - **Star Trails** — Manual Camera2 live-stacked long-exposure photography:
   - Queries actual hardware shutter speed, ISO, and lens zoom limits (`0.5x UW` & `1x Main` via `CONTROL_ZOOM_RATIO`).
   - Optical infinity focus lock (`0.00` diopters + fine-tune slider), locked Daylight white balance, OIS/EIS disabled to prevent tripod drift.
-  - Continuous back-to-back ~12MP exposures stacked in real time (**Lighten** or **Comet** blend modes), auto-saved every 5 frames to `Pictures/Chai/StarTrails/` (with optional raw frame saving).
-  - Test Shot mode, start delay countdown (`0s` / `3s` / `5s` / `10s`), Foreground Service + WakeLock, quick Red Filter HUD toggle, and `DIM` stealth mode (double-tap to wake).
+  - Continuous back-to-back ~12MP exposures stacked in real time (**Lighten** or **Comet** blend modes), custom duration picker, persistent capture history (`HIST`), per-capture raw frame folders (`Pictures/Chai/StarTrails/StarTrails_<timestamp>/`), and pure OLED screen-off while unlocked.
+- **Stack & Timelapse** — Combine existing images offline into star trails or hardware-encoded H.264 MP4 timelapses:
+  - Load any saved Star Trails capture folder, any folder on the phone, or multi-selected images, with start/end frame range trimming.
+  - Export **Star Trails (JPG)** (Lighten or Short/Med/Long Comet), **Timelapse (MP4)**, or **Growing Trails (MP4)** at `15 / 24 / 30 / 60 fps` in `1080p` or `4K` (`Movies/Chai/Timelapses/`).
 - **Red Light Filter** — System-wide night-vision red screen overlay:
   - Preserves dark adaptation across all apps, star charts, and system UI (`TYPE_APPLICATION_OVERLAY`).
   - Adjustable intensity & progressive dimming (`10%`–`90%`) with quick presets (`25%`, `55%`, `75%`, `90%`), remembered across sessions.

@@ -44,6 +44,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.wisefowl.chai.R
 import org.wisefowl.chai.astronomy.redlight.RedFilterService
+import org.wisefowl.chai.util.PathOpener
 import kotlin.math.min
 
 class StarTrailsActivity : AppCompatActivity() {
@@ -817,7 +818,14 @@ class StarTrailsActivity : AppCompatActivity() {
         exposureProgress.progress = (st.currentExposureProgress * 1000f).toInt().coerceIn(0, 1000)
 
         if (st.lastSavedLabel != null) {
-            tvSavedPath.text = "Saved: ${st.lastSavedLabel}"
+            PathOpener.styleAsLink(tvSavedPath, "Saved: ${st.lastSavedLabel}") {
+                val uriStr = st.lastSavedUri
+                if (uriStr != null) {
+                    PathOpener.openImage(this, Uri.parse(uriStr))
+                } else {
+                    PathOpener.openFolder(this, "Pictures/Chai/StarTrails")
+                }
+            }
             tvSavedPath.visibility = View.VISIBLE
         } else {
             tvSavedPath.visibility = View.GONE

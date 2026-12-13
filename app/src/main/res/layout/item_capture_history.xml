@@ -111,7 +111,7 @@
             android:id="@+id/btnOpenPhoto"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:backgroundTint="@color/night_red_primary"
             android:insetTop="0dp"
             android:insetBottom="0dp"
@@ -123,10 +123,26 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btnOpenInLab"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:backgroundTint="@color/night_red_subtle"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="TRAIL/MP4"
+            android:textColor="@color/night_red_bright"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/btnReuseSettings"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:backgroundTint="@color/night_red_subtle"
             android:insetTop="0dp"
             android:insetBottom="0dp"

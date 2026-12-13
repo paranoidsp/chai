@@ -3,6 +3,7 @@ package org.wisefowl.chai.module
 import android.app.Activity
 import androidx.annotation.DrawableRes
 import org.wisefowl.chai.R
+import org.wisefowl.chai.astronomy.lab.StackTimelapseActivity
 import org.wisefowl.chai.astronomy.redlight.RedLightActivity
 import org.wisefowl.chai.astronomy.startrails.StarTrailsActivity
 
@@ -29,6 +30,7 @@ object ModuleRegistry {
 
     const val MODULE_STAR_TRAILS = "astronomy_star_trails"
     const val MODULE_RED_LIGHT = "astronomy_red_light"
+    const val MODULE_STACK_TIMELAPSE = "astronomy_stack_timelapse"
 
     val sections: List<ChaiSection> = listOf(
         ChaiSection(
@@ -42,6 +44,13 @@ object ModuleRegistry {
                     subtitle = "Manual Camera2 live-stacked long exposures",
                     iconRes = R.drawable.ic_module_startrails,
                     activityClass = StarTrailsActivity::class.java
+                ),
+                ChaiModule(
+                    id = MODULE_STACK_TIMELAPSE,
+                    title = "Stack & Timelapse",
+                    subtitle = "Combine saved frames into trails or MP4 timelapses",
+                    iconRes = R.drawable.ic_module_lab,
+                    activityClass = StackTimelapseActivity::class.java
                 ),
                 ChaiModule(
                     id = MODULE_RED_LIGHT,
