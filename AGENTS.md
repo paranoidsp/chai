@@ -13,7 +13,8 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
   - `CaptureConfig.kt` — `BlendMode`, `CaptureStatus`, `CameraCapabilities`, `CaptureSettings`, `CaptureState`.
   - `StarTrailStacker.kt` — Lighten & Comet `IntArray` stacking engine, EXIF rotation handling, downscaled live preview generation, and MediaStore JPEG output (`Pictures/Chai/StarTrails/`).
   - `CaptureService.kt` — `ForegroundService` (`camera`) + `PARTIAL_WAKE_LOCK` owning the Camera2 session, capture loop, `StateFlow<CaptureState>`, and `activeSummary` badge state.
-  - `StarTrailsActivity.kt` — Red night-vision UI, dynamic hardware-clamped controls, test shot preview, quick red-filter toggle, and `DIM` stealth mode.
+  - `StarTrailsActivity.kt` — Red night-vision UI, dynamic hardware-clamped controls, custom duration picker, dim/keep-unlocked toggle, test shot preview, quick red-filter toggle, `DIM` stealth mode, and history launcher.
+  - `CaptureHistoryStore.kt` & `CaptureHistoryActivity.kt` — Persistent JSON capture log (`filesDir/startrails_history.json`) storing settings, output URIs/paths, and per-capture intermediate frame folders (`Pictures/Chai/StarTrails/StarTrails_<timestamp>/`), with thumbnail viewer and settings reuse.
 - **Astronomy → Red Light Filter (`org.wisefowl.chai.astronomy.redlight`)**
   - `RedFilterService.kt` — `ForegroundService` (`specialUse`) rendering a `TYPE_APPLICATION_OVERLAY` night-vision screen tint across all apps with persisted intensity (`SharedPreferences`).
   - `RedFilterTileService.kt` — Quick Settings `TileService` for one-tap toggling from the system shade.

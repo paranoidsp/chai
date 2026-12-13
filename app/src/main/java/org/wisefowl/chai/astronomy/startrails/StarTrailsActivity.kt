@@ -52,6 +52,7 @@ class StarTrailsActivity : AppCompatActivity() {
     private lateinit var stackedImageView: ImageView
     private lateinit var tvCameraCaps: TextView
     private lateinit var btnLiveView: Button
+    private lateinit var btnHistory: Button
     private lateinit var btnRedFilter: Button
     private lateinit var btnStealth: Button
     private lateinit var redFilterBar: LinearLayout
@@ -103,6 +104,28 @@ class StarTrailsActivity : AppCompatActivity() {
         } else {
             Toast.makeText(this, "Camera permission is required for Star Trails", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private val historyLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+        val blendName = data.getStringExtra(CaptureHistoryActivity.EXTRA_BLEND_MODE)
+        val blendMode = BlendMode.values().firstOrNull { it.label == blendName } ?: settings.blendMode
+        settings = settings.copy(
+            exposureSeconds = data.getDoubleExtra(CaptureHistoryActivity.EXTRA_EXPOSURE_SEC, settings.exposureSeconds),
+            iso = data.getIntExtra(CaptureHistoryActivity.EXTRA_ISO, settings.iso),
+            zoomRatio = data.getFloatExtra(CaptureHistoryActivity.EXTRA_ZOOM_RATIO, settings.zoomRatio),
+            focusDistance = data.getFloatExtra(CaptureHistoryActivity.EXTRA_FOCUS_DISTANCE, settings.focusDistance),
+            blendMode = blendMode,
+            startDelaySeconds = data.getIntExtra(CaptureHistoryActivity.EXTRA_START_DELAY, settings.startDelaySeconds),
+            durationMinutes = data.getIntExtra(CaptureHistoryActivity.EXTRA_DURATION_MIN, settings.durationMinutes),
+            saveIndividualFrames = data.getBooleanExtra(CaptureHistoryActivity.EXTRA_SAVE_FRAMES, settings.saveIndividualFrames)
+        )
+        capabilities?.let { configureControlsForCamera(it) }
+        captureService?.updateSettings(settings)
+        Toast.makeText(this, "Loaded settings from history", Toast.LENGTH_SHORT).show()
     }
 
     private val serviceConnection = object : ServiceConnection {
@@ -175,6 +198,7 @@ class StarTrailsActivity : AppCompatActivity() {
         stackedImageView = findViewById(R.id.stackedImageView)
         tvCameraCaps = findViewById(R.id.tvCameraCaps)
         btnLiveView = findViewById(R.id.btnLiveView)
+        btnHistory = findViewById(R.id.btnHistory)
         btnRedFilter = findViewById(R.id.btnRedFilter)
         btnStealth = findViewById(R.id.btnStealth)
         redFilterBar = findViewById(R.id.redFilterBar)
@@ -265,6 +289,10 @@ class StarTrailsActivity : AppCompatActivity() {
 
         btnLiveView.setOnClickListener {
             captureService?.clearPreviewOverlay()
+        }
+
+        btnHistory.setOnClickListener {
+            historyLauncher.launch(Intent(this, CaptureHistoryActivity::class.java))
         }
 
         btnRedFilter.setOnClickListener {
@@ -409,8 +437,8 @@ class StarTrailsActivity : AppCompatActivity() {
         val maxExpStr = formatExp(caps.maxExposureSeconds)
         val oisText = if (caps.hasOis) "OIS Off" else "No OIS"
         tvCameraCaps.text = String.format(
-            "%.1fMP • Max %s • ISO %d-%d • %s",
-            mp, maxExpStr, caps.minIso, caps.maxIso, oisText
+            "%.1fMP • Max %s • %s",
+            mp, maxExpStr, oisText
         )
 
         // Clamp settings to actual camera hardware limits

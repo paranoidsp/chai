@@ -91,6 +91,20 @@
                         android:visibility="gone" />
 
                     <Button
+                        android:id="@+id/btnHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="6dp"
+                        android:backgroundTint="@color/night_red_subtle"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="HIST"
+                        android:textColor="@color/night_text_primary"
+                        android:textSize="10sp" />
+
+                    <Button
                         android:id="@+id/btnRedFilter"
                         android:layout_width="wrap_content"
                         android:layout_height="30dp"
@@ -442,7 +456,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:buttonTint="@color/night_red_primary"
-                    android:text="Also save individual frames (for timelapse / restacking)"
+                    android:text="Save individual frames into a capture folder"
                     android:textColor="@color/night_text_secondary"
                     android:textSize="12sp" />
 

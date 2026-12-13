@@ -2,6 +2,10 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.0.4 — 2026-12-13
+- Added persistent **Star Trails Capture History** (`HIST` button in the Star Trails HUD): logs every session's date/time, frame count, duration, camera settings, stacked output thumbnail/path, and intermediate frames folder, with one-tap **Open** (Gallery) and **Reuse** (load settings back into Star Trails).
+- Updated **Save individual frames** to organize each capture's intermediate photos into its own matching folder (`Pictures/Chai/StarTrails/StarTrails_<timestamp>/frame_0001.jpg`, ...).
+
 ## v1.0.3 — 2026-12-13
 - Added **Custom Duration** picker (hours & minutes, up to 24h) in **Star Trails**, plus elapsed/target time display during finite captures.
 - Added **Dim display & keep unlocked** toggle in **Star Trails** (dims UI & backlight to minimum while preventing auto-lock).

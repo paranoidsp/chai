@@ -39,6 +39,12 @@
             android:theme="@style/Theme.Chai.Astronomy" />
 
         <activity
+            android:name=".astronomy.startrails.CaptureHistoryActivity"
+            android:exported="false"
+            android:parentActivityName=".astronomy.startrails.StarTrailsActivity"
+            android:theme="@style/Theme.Chai.Astronomy" />
+
+        <activity
             android:name=".astronomy.redlight.RedLightActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity"

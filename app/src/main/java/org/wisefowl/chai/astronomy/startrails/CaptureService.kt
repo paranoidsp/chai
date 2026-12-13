@@ -78,6 +78,9 @@ class CaptureService : Service() {
 
     private var currentSettings: CaptureSettings = CaptureSettings()
     private var hasConfiguredSettings = false
+    private var sessionSettings: CaptureSettings = CaptureSettings()
+    private var sessionStartTimeMs: Long = 0L
+    private var sessionCompletedDuration: Boolean = false
     private var activeCaptureJob: Job? = null
     private var pendingFrameDeferred: CompletableDeferred<ByteArray>? = null
     private var pendingStackJob: Job? = null
@@ -170,6 +173,9 @@ class CaptureService : Service() {
         if (_state.value.status != CaptureStatus.IDLE) return
         currentSettings = settings
         hasConfiguredSettings = true
+        sessionSettings = settings
+        sessionStartTimeMs = 0L
+        sessionCompletedDuration = false
         activeCaptureJob?.cancel()
         activeCaptureJob = serviceScope.launch {
             val caps = getCapabilities()
@@ -239,6 +245,9 @@ class CaptureService : Service() {
 
         currentSettings = settings
         hasConfiguredSettings = true
+        sessionSettings = settings
+        sessionStartTimeMs = 0L
+        sessionCompletedDuration = false
         activeCaptureJob?.cancel()
         activeCaptureJob = serviceScope.launch {
             val caps = getCapabilities()
@@ -277,6 +286,7 @@ class CaptureService : Service() {
                 ensureCameraOpen(caps, includePreview = false)
 
                 val startTimeMs = System.currentTimeMillis()
+                sessionStartTimeMs = startTimeMs
                 val targetDurationSec = if (settings.durationMinutes > 0) {
                     settings.durationMinutes * 60L
                 } else {
@@ -305,6 +315,7 @@ class CaptureService : Service() {
                 while (isActive) {
                     val elapsedMs = System.currentTimeMillis() - startTimeMs
                     if (elapsedMs >= maxDurationMs && framesCaptured > 0) {
+                        sessionCompletedDuration = true
                         break
                     }
 
@@ -345,7 +356,7 @@ class CaptureService : Service() {
                         )
                         var savedPath = _state.value.lastSavedLabel
                         if (shouldCheckpoint) {
-                            stacker.saveStackedOutput()?.let { savedPath = it }
+                            stacker.saveStackedOutput()?.let { savedPath = it.relativePath }
                         }
                         val nowElapsed = (System.currentTimeMillis() - startTimeMs) / 1000L
                         setState {
@@ -395,7 +406,7 @@ class CaptureService : Service() {
         }
 
         val totalFrames = stacker.getFrameCount()
-        val savedPath = if (totalFrames > 0) {
+        val savedOutput = if (totalFrames > 0) {
             try {
                 withContext(stackDispatcher) {
                     stacker.saveStackedOutput()
@@ -406,6 +417,55 @@ class CaptureService : Service() {
         } else {
             null
         }
+        val savedPath = savedOutput?.relativePath
+        val savedRawCount = stacker.getSavedRawFrameCount()
+        val framesFolder = stacker.getFramesFolderPath()
+
+        if (totalFrames > 0 || savedRawCount > 0) {
+            val endedAtMs = System.currentTimeMillis()
+            val startedAtMs = if (sessionStartTimeMs > 0L) sessionStartTimeMs else endedAtMs
+            val elapsedSec = ((endedAtMs - startedAtMs) / 1000L).coerceAtLeast(0L)
+            val lensLabel = if (sessionSettings.zoomRatio <= 0.65f) "0.5x UW" else "1x Main"
+            val entryStatus = when {
+                savedOutput == null -> "Save failed"
+                sessionCompletedDuration -> "Completed"
+                else -> "Stopped"
+            }
+            val entry = CaptureHistoryEntry(
+                id = stacker.getSessionId().ifEmpty { startedAtMs.toString() },
+                startedAtMs = startedAtMs,
+                endedAtMs = endedAtMs,
+                frameCount = totalFrames,
+                elapsedSeconds = elapsedSec,
+                targetDurationMinutes = sessionSettings.durationMinutes,
+                exposureSeconds = sessionSettings.exposureSeconds,
+                iso = sessionSettings.iso,
+                zoomRatio = sessionSettings.zoomRatio,
+                lensLabel = lensLabel,
+                focusDistance = sessionSettings.focusDistance,
+                blendMode = sessionSettings.blendMode.label,
+                startDelaySeconds = sessionSettings.startDelaySeconds,
+                outputPath = savedPath,
+                outputUri = savedOutput?.uri?.toString(),
+                framesFolderPath = framesFolder,
+                savedRawFrameCount = savedRawCount,
+                status = entryStatus
+            )
+            withContext(Dispatchers.IO) {
+                CaptureHistoryStore.add(applicationContext, entry)
+            }
+        }
+
+        val savedSummary = when {
+            savedPath != null && framesFolder != null ->
+                "Saved $totalFrames frames to $savedPath (+ $savedRawCount raw frames)"
+            savedPath != null ->
+                "Saved $totalFrames frames to $savedPath"
+            totalFrames == 0 ->
+                "Stopped (0 frames captured)"
+            else ->
+                "Stopped (save failed)"
+        }
 
         setState {
             it.copy(
@@ -414,11 +474,7 @@ class CaptureService : Service() {
                 currentExposureProgress = 0f,
                 currentExposureRemainingSec = 0.0,
                 lastSavedLabel = savedPath ?: it.lastSavedLabel,
-                statusMessage = when {
-                    savedPath != null -> "Saved $totalFrames frames to $savedPath"
-                    totalFrames == 0 -> "Stopped (0 frames captured)"
-                    else -> "Stopped (save failed)"
-                }
+                statusMessage = savedSummary
             )
         }
 
