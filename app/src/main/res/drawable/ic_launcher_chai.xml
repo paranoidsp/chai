@@ -1,0 +1,54 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep warm espresso background -->
+    <path
+        android:fillColor="#110B08"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle warm halo ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#3A2416"
+        android:strokeWidth="2.5"
+        android:pathData="M54,14 A40,40 0 1,0 54,94 A40,40 0 1,0 54,14 Z" />
+    <!-- Rising steam wisps -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0B27A"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M43,40 C40,34 46,31 43,25" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D98A4E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,38 C51,31 57,28 54,22" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0B27A"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M65,40 C62,34 68,31 65,25" />
+    <!-- Chai cup body -->
+    <path
+        android:fillColor="#D98A4E"
+        android:pathData="M30,48 L72,48 L67,74 C66,79 62,82 57,82 L45,82 C40,82 36,79 35,74 Z" />
+    <!-- Chai crema highlight on rim -->
+    <path
+        android:fillColor="#F5CFA8"
+        android:pathData="M31,48 L71,48 L70,52 L32,52 Z" />
+    <!-- Cup handle -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D98A4E"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M71,54 C81,54 81,70 69,70" />
+    <!-- Saucer -->
+    <path
+        android:fillColor="#8C542B"
+        android:pathData="M28,85 L74,85 C72,88 67,89 51,89 C35,89 30,88 28,85 Z" />
+</vector>

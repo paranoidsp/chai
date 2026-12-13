@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chai</string>
+    <string name="chai_tagline">Personal field toolkit for Pixel</string>
+</resources>

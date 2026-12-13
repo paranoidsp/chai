@@ -1,0 +1,53 @@
+# AGENTS.md
+
+Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular offline Android toolkit for Google Pixel phones (currently Pixel 8 & Pixel 11).
+
+## Architecture
+
+- **Hub & Registry (`org.wisefowl.chai`)**
+  - `app/src/main/java/org/wisefowl/chai/MainActivity.kt` — Warm dark home hub displaying categorized sections, module cards, and live status badges for running background modules.
+  - `app/src/main/java/org/wisefowl/chai/module/ModuleRegistry.kt` — Central declarative list of `ChaiSection`s and `ChaiModule`s. Add new sections/modules here.
+- **Astronomy → Star Trails (`org.wisefowl.chai.astronomy.startrails`)**
+  - `CameraInfoProvider.kt` — Queries Camera2 back camera capabilities (exposure range, ISO range, zoom ratio range, OIS, optimal ~12MP 4:3 JPEG capture size).
+  - `CaptureConfig.kt` — `BlendMode`, `CaptureStatus`, `CameraCapabilities`, `CaptureSettings`, `CaptureState`.
+  - `StarTrailStacker.kt` — Lighten & Comet `IntArray` stacking engine, EXIF rotation handling, downscaled live preview generation, and MediaStore JPEG output (`Pictures/Chai/StarTrails/`).
+  - `CaptureService.kt` — `ForegroundService` (`camera`) + `PARTIAL_WAKE_LOCK` owning the Camera2 session, capture loop, `StateFlow<CaptureState>`, and `activeSummary` badge state.
+  - `StarTrailsActivity.kt` — Red night-vision UI, dynamic hardware-clamped controls, test shot preview, quick red-filter toggle, and `DIM` stealth mode.
+- **Astronomy → Red Light Filter (`org.wisefowl.chai.astronomy.redlight`)**
+  - `RedFilterService.kt` — `ForegroundService` (`specialUse`) rendering a `TYPE_APPLICATION_OVERLAY` night-vision screen tint across all apps with persisted intensity (`SharedPreferences`).
+  - `RedFilterTileService.kt` — Quick Settings `TileService` for one-tap toggling from the system shade.
+  - `RedLightActivity.kt` — Dedicated red-vision control screen with toggle, intensity slider, and presets.
+
+## Key Implementation Rules
+
+- **Modular growth:** Keep each feature self-contained under `org.wisefowl.chai.<section>.<module>` and register it in `ModuleRegistry`. Keep `CAMERA` and other module-specific hardware features `android:required="false"` in `AndroidManifest.xml` and request permissions lazily inside each module.
+- **Edge-to-edge insets:** Always apply `WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()` padding on every activity so top/bottom controls never collide with Pixel status bars, camera cutouts, or gesture navigation bars.
+- **Camera2 manual pipeline (Star Trails):** Keep `CONTROL_MODE = CONTROL_MODE_AUTO` while locking `CONTROL_AE_MODE_OFF`, `CONTROL_AF_MODE_OFF`, and `CONTROL_AWB_MODE_DAYLIGHT` (setting `CONTROL_MODE_OFF` disables color correction and causes green-tinted frames). Always disable OIS and video stabilization during capture.
+- **Coroutine cleanup:** Any session finalization/saving in `finally` blocks must run inside `withContext(NonCancellable)` so user-initiated cancellation never aborts saving or leaves the UI stuck.
+- **Memory:** Keep full-res frames in reusable `IntArray` buffers and recycle decoded `Bitmap`s immediately; only allocate small downscaled bitmaps for live UI preview.
+- **Offline-first:** Never require internet access or Play Services at runtime.
+
+## Build & Verification
+
+Requires JDK 17, Gradle 8.10.2 (pinned in `mise.toml`), and Android SDK 35 (`sdk.dir` in `local.properties`).
+
+```bash
+source ~/.config/chai/signing.env
+gradle assembleRelease --no-daemon
+```
+
+Verify the APK signature with:
+
+```bash
+apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+## Releases & Tagging Policy
+
+- **Only tag substantial releases that the user wants to test on their phones.** Do **not** tag every commit.
+- Regular commits go directly to `master` without tags.
+- Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which signs the APK using GitHub Actions secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and publishes `Chai-vX.Y.Z.apk` to GitHub Releases for automatic Obtainium updates.
+- Before creating a release tag:
+  1. Bump `versionCode` (integer) and `versionName` (matching the tag without `v`) in `app/build.gradle.kts`.
+  2. Commit to `master`, then tag and push (`git tag vX.Y.Z && git push origin master vX.Y.Z`).
+- **Never commit keystores, `signing.env`, or `local.properties`.** Local release keystore backup lives outside the repo at `~/.config/chai/`.

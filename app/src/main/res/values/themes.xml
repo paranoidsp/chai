@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Chai" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/chai_accent</item>
+        <item name="colorPrimaryVariant">@color/chai_accent_subtle</item>
+        <item name="colorOnPrimary">#0C0907</item>
+        <item name="colorSecondary">@color/chai_accent_bright</item>
+        <item name="android:windowBackground">@color/chai_bg</item>
+        <item name="android:statusBarColor">@color/chai_bg</item>
+        <item name="android:navigationBarColor">@color/chai_bg</item>
+    </style>
+
+    <style name="Theme.Chai.Astronomy" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/night_red_primary</item>
+        <item name="colorPrimaryVariant">@color/night_red_dim</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="colorSecondary">@color/night_red_bright</item>
+        <item name="android:windowBackground">@color/night_bg</item>
+        <item name="android:statusBarColor">@color/night_bg</item>
+        <item name="android:navigationBarColor">@color/night_bg</item>
+    </style>
+</resources>

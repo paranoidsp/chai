@@ -1,0 +1,56 @@
+package org.wisefowl.chai.module
+
+import android.app.Activity
+import androidx.annotation.DrawableRes
+import org.wisefowl.chai.R
+import org.wisefowl.chai.astronomy.redlight.RedLightActivity
+import org.wisefowl.chai.astronomy.startrails.StarTrailsActivity
+
+data class ChaiSection(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val modules: List<ChaiModule>
+)
+
+data class ChaiModule(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    @DrawableRes val iconRes: Int,
+    val activityClass: Class<out Activity>
+)
+
+/**
+ * Central registry of sections and modules shown on the Chai home hub.
+ * Add new modules by creating a package under org.wisefowl.chai.<section> and registering here.
+ */
+object ModuleRegistry {
+
+    const val MODULE_STAR_TRAILS = "astronomy_star_trails"
+    const val MODULE_RED_LIGHT = "astronomy_red_light"
+
+    val sections: List<ChaiSection> = listOf(
+        ChaiSection(
+            id = "astronomy",
+            title = "ASTRONOMY",
+            subtitle = "Dark-sky imaging & night-vision tools",
+            modules = listOf(
+                ChaiModule(
+                    id = MODULE_STAR_TRAILS,
+                    title = "Star Trails",
+                    subtitle = "Manual Camera2 live-stacked long exposures",
+                    iconRes = R.drawable.ic_module_startrails,
+                    activityClass = StarTrailsActivity::class.java
+                ),
+                ChaiModule(
+                    id = MODULE_RED_LIGHT,
+                    title = "Red Light Filter",
+                    subtitle = "System-wide night-vision overlay across all apps",
+                    iconRes = R.drawable.ic_module_redlight,
+                    activityClass = RedLightActivity::class.java
+                )
+            )
+        )
+    )
+}
