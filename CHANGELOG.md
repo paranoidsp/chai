@@ -2,6 +2,9 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.0.6 — 2026-12-13
+- Removed `screenBrightness = 0.01f` override in OLED Screen-Off mode so Pixel's ultra-low night brightness / Extra Dim is never overridden upward (pure `#000000` OLED blackout emits zero light at any brightness level).
+
 ## v1.0.5 — 2026-12-13
 - Replaced **Dim display & keep unlocked** with true **Turn off screen (keep unlocked)** pure `#000000` OLED blackout (hides status bar & navigation bar so zero OLED pixels are lit, while keeping the phone unlocked; single-tap peeks status, double-tap anywhere wakes without a lock screen flash).
 - Added **Turn off screen (keep unlocked)** in **Star Trails** (auto-blacks out when capture begins, plus `OFF` button in HUD) and in **Red Light Filter** (toggle in-app + **Screen Off** action right in the persistent notification).
