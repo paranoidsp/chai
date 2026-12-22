@@ -6,6 +6,7 @@ import org.wisefowl.chai.R
 import org.wisefowl.chai.astronomy.lab.StackTimelapseActivity
 import org.wisefowl.chai.astronomy.redlight.RedLightActivity
 import org.wisefowl.chai.astronomy.startrails.StarTrailsActivity
+import org.wisefowl.chai.utilities.insomnia.InsomniaActivity
 
 data class ChaiSection(
     val id: String,
@@ -31,6 +32,7 @@ object ModuleRegistry {
     const val MODULE_STAR_TRAILS = "astronomy_star_trails"
     const val MODULE_RED_LIGHT = "astronomy_red_light"
     const val MODULE_STACK_TIMELAPSE = "astronomy_stack_timelapse"
+    const val MODULE_INSOMNIA = "utilities_insomnia"
 
     val sections: List<ChaiSection> = listOf(
         ChaiSection(
@@ -58,6 +60,20 @@ object ModuleRegistry {
                     subtitle = "System-wide night-vision overlay across all apps",
                     iconRes = R.drawable.ic_module_redlight,
                     activityClass = RedLightActivity::class.java
+                )
+            )
+        ),
+        ChaiSection(
+            id = "utilities",
+            title = "UTILITIES",
+            subtitle = "Everyday display & device tools",
+            modules = listOf(
+                ChaiModule(
+                    id = MODULE_INSOMNIA,
+                    title = "Insomnia",
+                    subtitle = "Extend screen timeout (+N min) or stay awake until lock",
+                    iconRes = R.drawable.ic_module_insomnia,
+                    activityClass = InsomniaActivity::class.java
                 )
             )
         )

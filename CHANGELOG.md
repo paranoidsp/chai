@@ -2,6 +2,12 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.2.0 — 2026-12-22
+- Added **Utilities → Insomnia** module: keep your screen awake with one-time `+N min` timeout extensions (configurable `1m / 5m / 10m / 15m / 30m` step) or unlimited **Insomnia (`∞`)** mode using a PowerManager screen wake lock without ever modifying Android's system screen timeout setting.
+- Automatically cancels and resets the moment you press the power button / lock the screen (`ACTION_SCREEN_OFF`), with a live Android countdown notification (`+Nm`, `Insomnia`, `Turn Off`) and live status badge on the Chai home hub.
+- Added **Insomnia** Quick Settings tile (tap to add `+N min` or turn off Insomnia) plus one-tap **Add Quick Settings Tile** buttons (Android 13+ `StatusBarManager.requestAddTileService`) inside both **Insomnia** and **Red Light Filter**.
+- Added Quick Settings tile long-press routing (`QS_TILE_PREFERENCES`) so long-pressing either tile opens its module directly.
+
 ## v1.1.0 — 2026-12-13
 - Added **Astronomy → Stack & Timelapse** module: combine existing saved capture folders, any folder on your phone, or multi-selected images offline into **Star Trails (JPG)** (Lighten or Short/Med/Long Comet), **Timelapse (MP4)**, or **Growing Trails (MP4)** (`15 / 24 / 30 / 60 fps`, `1080p / 4K`), with frame-range trimming (`From #` → `To #`) and live preview.
 - Added one-tap **TRAIL/MP4** button on Star Trails History cards with saved raw frames to open them directly in Stack & Timelapse.

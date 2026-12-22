@@ -20,6 +20,8 @@ import org.wisefowl.chai.astronomy.startrails.CaptureService
 import org.wisefowl.chai.changelog.ChangelogActivity
 import org.wisefowl.chai.module.ChaiModule
 import org.wisefowl.chai.module.ModuleRegistry
+import org.wisefowl.chai.utilities.insomnia.InsomniaMode
+import org.wisefowl.chai.utilities.insomnia.InsomniaService
 
 class MainActivity : AppCompatActivity() {
 
@@ -166,6 +168,24 @@ class MainActivity : AppCompatActivity() {
                             pill?.visibility = View.VISIBLE
                         } else {
                             pill?.visibility = View.GONE
+                        }
+                    }
+                }
+                launch {
+                    InsomniaService.state.collect { state ->
+                        val pill = statusViews[ModuleRegistry.MODULE_INSOMNIA] ?: return@collect
+                        pill.setBackgroundResource(R.drawable.bg_chai_pill)
+                        pill.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.chai_accent_bright))
+                        when (state.mode) {
+                            InsomniaMode.IDLE -> pill.visibility = View.GONE
+                            InsomniaMode.TIMED -> {
+                                pill.text = InsomniaService.formatCountdown(state.remainingSec)
+                                pill.visibility = View.VISIBLE
+                            }
+                            InsomniaMode.INSOMNIA -> {
+                                pill.text = "∞ AWAKE"
+                                pill.visibility = View.VISIBLE
+                            }
                         }
                     }
                 }

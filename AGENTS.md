@@ -22,7 +22,14 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
 - **Astronomy → Red Light Filter (`org.wisefowl.chai.astronomy.redlight`)**
   - `RedFilterService.kt` — `ForegroundService` (`specialUse`) rendering a `TYPE_APPLICATION_OVERLAY` night-vision screen tint across all apps with persisted intensity (`SharedPreferences`).
   - `RedFilterTileService.kt` — Quick Settings `TileService` for one-tap toggling from the system shade.
-  - `RedLightActivity.kt` — Dedicated red-vision control screen with toggle, intensity slider, and presets.
+  - `RedLightActivity.kt` — Dedicated red-vision control screen with toggle, intensity slider, presets, and one-tap Quick Settings tile installer.
+- **Utilities → Insomnia (`org.wisefowl.chai.utilities.insomnia`)**
+  - `InsomniaService.kt` — `ForegroundService` (`specialUse`) holding a `SCREEN_BRIGHT_WAKE_LOCK` for timed (`+N min`) extensions or unlimited Insomnia mode without mutating `Settings.System.SCREEN_OFF_TIMEOUT`; auto-dispels on `ACTION_SCREEN_OFF` and displays a native chronometer countdown notification with quick actions.
+  - `InsomniaTileService.kt` — Quick Settings `TileService` showing live status (`Off`, countdown + added time, or `∞ Until lock`); tapping extends by `+N min` or cancels Insomnia.
+  - `InsomniaActivity.kt` — Warm-dark control screen with live timer display, `+N min` / `Insomnia (∞)` / `Turn Off` controls, tap-increment presets, and an in-app **Add Insomnia Tile to Quick Settings** button (`StatusBarManager.requestAddTileService`).
+- **Shared Utilities (`org.wisefowl.chai.util`)**
+  - `QsTileInstaller.kt` — Android 13+ `StatusBarManager.requestAddTileService` wrapper with fallback guidance on older APIs.
+  - `QsTilePreferencesActivity.kt` — Routes `ACTION_QS_TILE_PREFERENCES` tile long-presses directly to the matching module screen.
 
 ## Key Implementation Rules
 

@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.wisefowl.chai.R
+import org.wisefowl.chai.util.QsTileInstaller
 
 class RedLightActivity : AppCompatActivity() {
 
@@ -37,6 +38,7 @@ class RedLightActivity : AppCompatActivity() {
     private lateinit var seekIntensity: SeekBar
     private lateinit var presetGroup: LinearLayout
     private lateinit var switchScreenOffUnlocked: SwitchCompat
+    private lateinit var btnAddRedLightTile: Button
 
     private var pendingEnableAfterOverlayPermission = false
     private val presetButtons = mutableListOf<Pair<Button, Int>>()
@@ -63,6 +65,7 @@ class RedLightActivity : AppCompatActivity() {
         seekIntensity = findViewById(R.id.seekIntensity)
         presetGroup = findViewById(R.id.presetGroup)
         switchScreenOffUnlocked = findViewById(R.id.switchScreenOffUnlocked)
+        btnAddRedLightTile = findViewById(R.id.btnAddRedLightTile)
 
         applySystemBarInsets()
         setupPresets()
@@ -197,6 +200,21 @@ class RedLightActivity : AppCompatActivity() {
             if (isChecked) {
                 startActivity(Intent(this, ScreenOffActivity::class.java))
                 overridePendingTransition(0, 0)
+            }
+        }
+
+        btnAddRedLightTile.setOnClickListener {
+            QsTileInstaller.requestAddTile(
+                context = this,
+                tileServiceClass = RedFilterTileService::class.java,
+                tileLabel = "Red Light Filter",
+                tileIconRes = R.drawable.ic_module_redlight
+            ) { result ->
+                if (result == QsTileInstaller.Result.ADDED ||
+                    result == QsTileInstaller.Result.ALREADY_ADDED
+                ) {
+                    btnAddRedLightTile.text = "✓ TILE ADDED TO QUICK SETTINGS"
+                }
             }
         }
     }
