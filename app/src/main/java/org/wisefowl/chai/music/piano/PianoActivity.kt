@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -18,10 +19,12 @@ class PianoActivity : AppCompatActivity() {
     private lateinit var pianoKeyboard: PianoKeyboardView
     private lateinit var miniKeyboard: MiniKeyboardScrollbarView
     private lateinit var rangeText: TextView
+    private lateinit var btnSoundMode: TextView
     private lateinit var btnSustain: TextView
     private lateinit var btnLabels: TextView
 
-    private val audioEngine = PianoAudioEngine()
+    private lateinit var audioEngine: PianoAudioEngine
+    private var soundMode = PianoSoundMode.GRAND_PIANO
     private var sustainEnabled = false
 
     private val prefs by lazy {
@@ -35,6 +38,8 @@ class PianoActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
 
+        audioEngine = PianoAudioEngine(applicationContext)
+
         setContentView(R.layout.activity_piano)
         hideSystemBars()
 
@@ -43,6 +48,7 @@ class PianoActivity : AppCompatActivity() {
         pianoKeyboard = findViewById(R.id.pianoKeyboard)
         miniKeyboard = findViewById(R.id.pianoMiniKeyboard)
         rangeText = findViewById(R.id.pianoRangeText)
+        btnSoundMode = findViewById(R.id.btnPianoSoundMode)
         btnSustain = findViewById(R.id.btnPianoSustain)
         btnLabels = findViewById(R.id.btnPianoLabels)
 
@@ -79,12 +85,16 @@ class PianoActivity : AppCompatActivity() {
         )
         val savedLabelOrdinal = prefs.getInt(KEY_LABEL_MODE, LabelMode.C_ONLY.ordinal)
         pianoKeyboard.labelMode = LabelMode.entries.getOrElse(savedLabelOrdinal) { LabelMode.C_ONLY }
+        soundMode = PianoSoundMode.fromNameOrDefault(prefs.getString(KEY_SOUND_MODE, null))
         sustainEnabled = prefs.getBoolean(KEY_SUSTAIN, false)
 
+        updateSoundModeUi()
         updateSustainUi()
         updateLabelsUi()
         updateRangeText()
         miniKeyboard.updateViewport(pianoKeyboard.scrollWhiteUnits, pianoKeyboard.visibleWhiteKeys)
+
+        audioEngine.setSoundMode(soundMode)
 
         pianoKeyboard.listener = object : PianoKeyboardView.Listener {
             override fun onNoteOn(midiNote: Int, velocity: Float) {
@@ -111,6 +121,10 @@ class PianoActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnPianoBack).setOnClickListener {
             finish()
+        }
+
+        btnSoundMode.setOnClickListener { anchor ->
+            showSoundModeMenu(anchor)
         }
 
         findViewById<View>(R.id.btnPianoCenterC4).setOnClickListener {
@@ -145,6 +159,25 @@ class PianoActivity : AppCompatActivity() {
         }
     }
 
+    private fun showSoundModeMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        PianoSoundMode.entries.forEachIndexed { idx, mode ->
+            val label = if (mode == soundMode) "✓ ${mode.displayName}" else mode.displayName
+            menu.menu.add(0, idx, idx, label)
+        }
+        menu.setOnMenuItemClickListener { item ->
+            val chosen = PianoSoundMode.entries.getOrNull(item.itemId) ?: return@setOnMenuItemClickListener false
+            if (chosen != soundMode) {
+                soundMode = chosen
+                updateSoundModeUi()
+                audioEngine.setSoundMode(chosen)
+            }
+            true
+        }
+        menu.setOnDismissListener { hideSystemBars() }
+        menu.show()
+    }
+
     override fun onResume() {
         super.onResume()
         hideSystemBars()
@@ -160,6 +193,7 @@ class PianoActivity : AppCompatActivity() {
             .putFloat(KEY_VISIBLE_KEYS, pianoKeyboard.visibleWhiteKeys)
             .putFloat(KEY_SCROLL_POS, pianoKeyboard.scrollWhiteUnits)
             .putInt(KEY_LABEL_MODE, pianoKeyboard.labelMode.ordinal)
+            .putString(KEY_SOUND_MODE, soundMode.name)
             .putBoolean(KEY_SUSTAIN, sustainEnabled)
             .apply()
         super.onPause()
@@ -177,6 +211,10 @@ class PianoActivity : AppCompatActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun updateSoundModeUi() {
+        btnSoundMode.text = "${soundMode.shortLabel} ▾"
     }
 
     private fun updateSustainUi() {
@@ -205,6 +243,7 @@ class PianoActivity : AppCompatActivity() {
         private const val KEY_VISIBLE_KEYS = "visible_white_keys"
         private const val KEY_SCROLL_POS = "scroll_white_units"
         private const val KEY_LABEL_MODE = "label_mode"
+        private const val KEY_SOUND_MODE = "sound_mode"
         private const val KEY_SUSTAIN = "sustain_enabled"
     }
 }

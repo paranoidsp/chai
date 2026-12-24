@@ -53,6 +53,19 @@
             android:layout_weight="1" />
 
         <TextView
+            android:id="@+id/btnPianoSoundMode"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:gravity="center"
+            android:minWidth="74dp"
+            android:paddingHorizontal="10dp"
+            android:text="Grand ▾"
+            android:textColor="#F5EDE4"
+            android:textSize="12sp" />
+
+        <TextView
             android:id="@+id/btnPianoCenterC4"
             android:layout_width="wrap_content"
             android:layout_height="30dp"

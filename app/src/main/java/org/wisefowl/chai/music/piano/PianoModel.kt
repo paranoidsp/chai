@@ -14,6 +14,76 @@ enum class LabelMode {
     }
 }
 
+enum class PianoSoundMode(
+    val assetFolder: String,
+    val displayName: String,
+    val shortLabel: String,
+    val releaseSeconds: Float,
+    val loopSustain: Boolean,
+    val hasTopTrebleUndamped: Boolean,
+    val roomMix: Float
+) {
+    GRAND_PIANO(
+        assetFolder = "grand",
+        displayName = "Grand Piano",
+        shortLabel = "Grand",
+        releaseSeconds = 0.16f,
+        loopSustain = false,
+        hasTopTrebleUndamped = true,
+        roomMix = 0.11f
+    ),
+    BRIGHT_PIANO(
+        assetFolder = "bright",
+        displayName = "Bright Piano",
+        shortLabel = "Bright",
+        releaseSeconds = 0.14f,
+        loopSustain = false,
+        hasTopTrebleUndamped = true,
+        roomMix = 0.09f
+    ),
+    ELECTRIC_PIANO(
+        assetFolder = "epiano",
+        displayName = "Electric Piano",
+        shortLabel = "E-Piano",
+        releaseSeconds = 0.15f,
+        loopSustain = false,
+        hasTopTrebleUndamped = false,
+        roomMix = 0.10f
+    ),
+    HARPSICHORD(
+        assetFolder = "harpsichord",
+        displayName = "Harpsichord",
+        shortLabel = "Harpsi",
+        releaseSeconds = 0.08f,
+        loopSustain = false,
+        hasTopTrebleUndamped = false,
+        roomMix = 0.07f
+    ),
+    MUSIC_BOX(
+        assetFolder = "musicbox",
+        displayName = "Music Box",
+        shortLabel = "Music Box",
+        releaseSeconds = 0.28f,
+        loopSustain = false,
+        hasTopTrebleUndamped = true,
+        roomMix = 0.14f
+    ),
+    CHURCH_ORGAN(
+        assetFolder = "organ",
+        displayName = "Church Organ",
+        shortLabel = "Organ",
+        releaseSeconds = 0.20f,
+        loopSustain = true,
+        hasTopTrebleUndamped = false,
+        roomMix = 0.18f
+    );
+
+    companion object {
+        fun fromNameOrDefault(name: String?): PianoSoundMode =
+            entries.firstOrNull { it.name == name } ?: GRAND_PIANO
+    }
+}
+
 data class PianoKey(
     val midiNote: Int,
     val noteName: String,
@@ -34,6 +104,11 @@ object PianoLayout {
     const val TOTAL_WHITE_KEYS = 52
     const val BLACK_KEY_WIDTH_RATIO = 0.60f
     const val BLACK_KEY_HEIGHT_RATIO = 0.61f
+
+    val ANCHOR_MIDI_NOTES = intArrayOf(
+        21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61, 65,
+        69, 73, 77, 81, 85, 89, 93, 97, 101, 105, 108
+    )
 
     private val NOTE_NAMES = arrayOf(
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"

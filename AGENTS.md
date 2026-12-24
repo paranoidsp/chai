@@ -28,10 +28,10 @@ Instructions for AI agents working on **Chai** (`org.wisefowl.chai`), a modular 
   - `InsomniaTileService.kt` — Quick Settings `TileService` showing live status (`Off`, countdown + added time, or `∞ Until lock`); tapping extends by `+N min` or cancels Insomnia.
   - `InsomniaActivity.kt` — Warm-dark control screen with live timer display, `+N min` / `Insomnia (∞)` / `Turn Off` controls, tap-increment presets, and an in-app **Add Insomnia Tile to Quick Settings** button (`StatusBarManager.requestAddTileService`).
 - **Music → Piano (`org.wisefowl.chai.music.piano`)**
-  - `PianoModel.kt` — 88-key layout geometry (`A0`–`C8`, 52 white + 36 black keys), MIDI frequencies, and `LabelMode` (`C_ONLY` / `ALL` / `OFF`).
-  - `PianoAudioEngine.kt` — Low-latency 32-voice polyphonic grand piano synthesizer (`AudioTrack` `PERFORMANCE_MODE_LOW_LATENCY`, 48 kHz stereo) with inharmonic partials, unison string detuning, hammer transient, stereo panning, room resonance, and Sustain pedal support.
+  - `PianoModel.kt` — 88-key layout geometry (`A0`–`C8`, 52 white + 36 black keys), MIDI frequencies, `LabelMode` (`C_ONLY` / `ALL` / `OFF`), and `PianoSoundMode` (6 instrument modes).
+  - `PianoSampleLoader.kt` & `PianoAudioEngine.kt` — Low-latency 32-voice polyphonic multi-sample engine playing 23-note studio OGG banks (`assets/piano/<mode>/*.ogg` from MIT-licensed `FluidR3_GM`) decoded via `MediaCodec` with pitch-interpolated resampling, velocity-sensitive tone filtering, seamless organ sustain looping, stereo key panning, room resonance, and Sustain pedal support.
   - `PianoKeyboardView.kt` & `MiniKeyboardScrollbarView.kt` — Multi-touch 88-key keyboard with glissando, velocity sensitivity, adjustable key width (`7`–`21` white keys), and interactive 88-key overview scrollbar.
-  - `PianoActivity.kt` — Immersive landscape fullscreen keyboard screen with display-cutout safe top bar, `C4` jump, label toggle, Sustain toggle, and persisted preferences.
+  - `PianoActivity.kt` — Immersive landscape fullscreen keyboard screen with display-cutout safe top bar, instrument mode switcher (`Grand Piano`, `Bright Piano`, `Electric Piano`, `Harpsichord`, `Music Box`, `Church Organ`), `C4` jump, label toggle, Sustain toggle, and persisted preferences.
 - **Shared Utilities (`org.wisefowl.chai.util`)**
   - `QsTileInstaller.kt` — Android 13+ `StatusBarManager.requestAddTileService` wrapper with fallback guidance on older APIs.
   - `QsTilePreferencesActivity.kt` — Routes `ACTION_QS_TILE_PREFERENCES` tile long-presses directly to the matching module screen.

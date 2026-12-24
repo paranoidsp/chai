@@ -1,27 +1,37 @@
 package org.wisefowl.chai.music.piano
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Process
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Low-latency 32-voice polyphonic grand piano synthesizer backed by Android AudioTrack.
+ * Low-latency 32-voice polyphonic multi-sample piano & instrument engine.
+ *
+ * Plays real multi-sampled studio OGG banks (Grand Piano, Bright Piano, Electric Piano,
+ * Harpsichord, Music Box, Church Organ) with pitch-interpolated resampling, velocity-driven
+ * low-pass tone shaping, sustain looping (organ), stereo key panning, and room resonance.
+ * Falls back cleanly to a lightweight synth during the ~150ms initial bank decode.
  */
-class PianoAudioEngine {
+class PianoAudioEngine(context: Context) {
+
+    private val appContext = context.applicationContext
 
     private sealed class Command {
         data class NoteOn(val midiNote: Int, val velocity: Float) : Command()
         data class NoteOff(val midiNote: Int) : Command()
         data class Sustain(val enabled: Boolean) : Command()
+        data class SetMode(val mode: PianoSoundMode) : Command()
         data object AllNotesOff : Command()
     }
 
@@ -36,38 +46,49 @@ class PianoAudioEngine {
         var panLeft = 0.707f
         var panRight = 0.707f
 
-        var env = 0f
-        var attackRate = 0f
-        var decayMult = 0f
-        var releaseMult = 0f
-        var inAttack = true
+        // Sample playback state
+        var samplePcm: ShortArray? = null
+        var samplePos = 0.0
+        var sampleStep = 1.0
+        var loopSustain = false
+        var loopStart = 0.0
+        var loopEnd = 0.0
+
+        // Velocity brightness low-pass filter
+        var lpCoeff = 1.0f
+        var lpState = 0.0f
+
+        // Release / damper envelope
+        var env = 1.0f
+        var releaseMult = 0.999f
         var releasing = false
         var hasDamper = true
 
-        var partialCount = 0
-        val phase = FloatArray(MAX_PARTIALS)
-        val phaseInc = FloatArray(MAX_PARTIALS)
-        val partialAmp = FloatArray(MAX_PARTIALS)
-        val partialDecay = FloatArray(MAX_PARTIALS)
-
-        var unisonPhase = 0f
-        var unisonInc = 0f
-        var unisonAmp = 0f
-
-        var hammerEnv = 0f
-        var hammerDecay = 0f
-        var hammerGain = 0f
-        var hammerFilterState = 0f
+        // Lightweight fallback sine+harmonic state (only used before first bank decodes)
+        var fallbackPhase = 0f
+        var fallbackInc = 0f
+        var fallbackDecay = 0.9999f
     }
 
     private val commands = ConcurrentLinkedQueue<Command>()
     private val voices = Array(MAX_VOICES) { Voice() }
+    private val bankCache = ConcurrentHashMap<PianoSoundMode, SampleBank>()
+    private val bankLoaderExec = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "Chai-Piano-BankLoader").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var currentMode: PianoSoundMode = PianoSoundMode.GRAND_PIANO
+
+    @Volatile
+    private var activeBank: SampleBank? = null
 
     @Volatile
     private var running = false
     private var audioThread: Thread? = null
     private var sustainPedal = false
 
+    // Subtle stereo room resonance
     private val combL1 = FloatArray(1187)
     private val combL2 = FloatArray(1553)
     private val combR1 = FloatArray(1237)
@@ -77,11 +98,34 @@ class PianoAudioEngine {
     private var idxR1 = 0
     private var idxR2 = 0
 
-    private var rngState = 0x12345678
+    fun setSoundMode(mode: PianoSoundMode, onReady: (() -> Unit)? = null) {
+        currentMode = mode
+        commands.offer(Command.SetMode(mode))
+
+        val cached = bankCache[mode]
+        if (cached != null) {
+            activeBank = cached
+            onReady?.invoke()
+            return
+        }
+
+        bankLoaderExec.execute {
+            val loaded = bankCache[mode] ?: PianoSampleLoader.loadBank(appContext.assets, mode).also {
+                bankCache[mode] = it
+            }
+            if (currentMode == mode) {
+                activeBank = loaded
+            }
+            onReady?.invoke()
+        }
+    }
 
     fun start() {
         if (running) return
         running = true
+        if (activeBank == null) {
+            setSoundMode(currentMode)
+        }
         audioThread = Thread(::renderLoop, "Chai-Piano-Audio").apply {
             priority = Thread.MAX_PRIORITY
             start()
@@ -175,6 +219,7 @@ class PianoAudioEngine {
             v.active = false
             v.held = false
             v.sustained = false
+            v.samplePcm = null
         }
         combL1.fill(0f)
         combL2.fill(0f)
@@ -189,6 +234,16 @@ class PianoAudioEngine {
                 is Command.NoteOn -> triggerNoteOn(cmd.midiNote, cmd.velocity)
                 is Command.NoteOff -> triggerNoteOff(cmd.midiNote)
                 is Command.Sustain -> handleSustain(cmd.enabled)
+                is Command.SetMode -> {
+                    // Gently release sounding voices when switching instrument
+                    for (v in voices) {
+                        if (v.active) {
+                            v.held = false
+                            v.sustained = false
+                            v.releasing = true
+                        }
+                    }
+                }
                 is Command.AllNotesOff -> {
                     sustainPedal = false
                     for (v in voices) {
@@ -204,6 +259,7 @@ class PianoAudioEngine {
     }
 
     private fun triggerNoteOn(midiNote: Int, velocity: Float) {
+        // Release any already-sounding voice on the same key for clean re-articulation
         for (v in voices) {
             if (v.active && v.midiNote == midiNote) {
                 v.held = false
@@ -213,7 +269,10 @@ class PianoAudioEngine {
         }
 
         val voice = allocateVoice()
-        val freq = 440.0 * 2.0.pow((midiNote - 69) / 12.0)
+        val mode = currentMode
+        val bank = activeBank?.takeIf { it.mode == mode }
+        val sampleNote = bank?.nearestFor(midiNote)
+
         val reg = ((midiNote - PianoLayout.FIRST_MIDI).toFloat() / (PianoLayout.TOTAL_KEYS - 1))
             .coerceIn(0f, 1f)
 
@@ -223,63 +282,42 @@ class PianoAudioEngine {
         voice.midiNote = midiNote
         voice.ageSamples = 0L
         voice.velocity = velocity
-        voice.inAttack = true
+        voice.env = 1.0f
         voice.releasing = false
-        voice.env = 0f
-        voice.hasDamper = midiNote < 90
+        voice.hasDamper = !(mode.hasTopTrebleUndamped && midiNote >= 90)
 
+        // Stereo panning from slightly left (bass) to slightly right (treble)
         val pan = ((reg - 0.5f) * 0.72f).coerceIn(-0.45f, 0.45f)
         val angle = (pan + 1f) * (PI.toFloat() * 0.25f)
         voice.panLeft = cos(angle)
         voice.panRight = sin(angle)
 
-        val attackSamples = (SAMPLE_RATE * (0.0022f + (1f - reg) * 0.0018f))
-        voice.attackRate = 1f / attackSamples
+        // Damper release time scales gently with register
+        val releaseSec = mode.releaseSeconds * (0.75f + (1f - reg) * 0.50f)
+        voice.releaseMult = exp(-6.0 / (SAMPLE_RATE * releaseSec)).toFloat()
 
-        val decaySeconds = 5.2f * (1f - reg).pow(1.35f) + 0.85f
-        voice.decayMult = exp(-1.0 / (SAMPLE_RATE * decaySeconds)).toFloat()
+        // Velocity-sensitive tone warmth (softer strikes slightly mellower)
+        voice.lpCoeff = (0.38f + 0.62f * velocity).coerceIn(0.35f, 1.0f)
+        voice.lpState = 0f
 
-        val releaseSeconds = 0.075f + (1f - reg) * 0.085f
-        voice.releaseMult = exp(-6.0 / (SAMPLE_RATE * releaseSeconds)).toFloat()
-
-        val inharmonicityB = 0.00004 + 0.00055 * reg.toDouble().pow(2.4)
-
-        val nyquist = SAMPLE_RATE * 0.46
-        var count = 0
-        var ampSum = 0f
-        for (h in 1..MAX_PARTIALS) {
-            val stretchedFreq = h * freq * sqrt(1.0 + inharmonicityB * h * h)
-            if (stretchedFreq >= nyquist) break
-
-            val rolloff = 1.05 + reg * 1.15
-            var amp = (1.0 / h.toDouble().pow(rolloff)).toFloat()
-            if (h == 2) amp *= (1.18f - 0.25f * reg)
-            if (h == 3) amp *= (0.95f - 0.2f * reg)
-            if (h > 1) amp *= (0.72f + 0.35f * velocity)
-
-            voice.phase[count] = 0f
-            voice.phaseInc[count] = (stretchedFreq * TABLE_SIZE / SAMPLE_RATE).toFloat()
-            voice.partialAmp[count] = amp
-            val partialDecaySec = decaySeconds / (1.0 + (h - 1) * (0.65 + reg * 0.45))
-            voice.partialDecay[count] = exp(-1.0 / (SAMPLE_RATE * partialDecaySec)).toFloat()
-            ampSum += amp
-            count++
+        if (sampleNote != null && sampleNote.pcm.size > 64) {
+            voice.samplePcm = sampleNote.pcm
+            voice.samplePos = 0.0
+            val pitchRatio = 2.0.pow((midiNote - sampleNote.anchorMidi) / 12.0)
+            voice.sampleStep = pitchRatio * (sampleNote.sampleRate.toDouble() / SAMPLE_RATE)
+            voice.loopSustain = mode.loopSustain
+            if (mode.loopSustain) {
+                voice.loopStart = sampleNote.pcm.size * 0.28
+                voice.loopEnd = sampleNote.pcm.size * 0.72
+            }
+        } else {
+            // Brief fallback synth only if tapped before first bank finishes decoding
+            voice.samplePcm = null
+            val freq = 440.0 * 2.0.pow((midiNote - 69) / 12.0)
+            voice.fallbackPhase = 0f
+            voice.fallbackInc = (freq * TABLE_SIZE / SAMPLE_RATE).toFloat()
+            voice.fallbackDecay = exp(-1.0 / (SAMPLE_RATE * (2.5 * (1.0 - reg * 0.65)))).toFloat()
         }
-        val norm = if (ampSum > 0f) (0.75f / ampSum) else 0.75f
-        for (i in 0 until count) {
-            voice.partialAmp[i] *= norm
-        }
-        voice.partialCount = count
-
-        val unisonFreq = freq * 1.00075
-        voice.unisonPhase = 0.17f * TABLE_SIZE
-        voice.unisonInc = (unisonFreq * TABLE_SIZE / SAMPLE_RATE).toFloat()
-        voice.unisonAmp = if (count > 0) voice.partialAmp[0] * 0.38f else 0f
-
-        voice.hammerEnv = 1f
-        voice.hammerDecay = exp(-1.0 / (SAMPLE_RATE * (0.006 + (1f - reg) * 0.008))).toFloat()
-        voice.hammerGain = 0.14f * velocity * (0.6f + 0.5f * reg)
-        voice.hammerFilterState = 0f
     }
 
     private fun triggerNoteOff(midiNote: Int) {
@@ -332,15 +370,6 @@ class PianoAudioEngine {
         return oldest
     }
 
-    private fun nextNoise(): Float {
-        var x = rngState
-        x = x xor (x shl 13)
-        x = x xor (x ushr 17)
-        x = x xor (x shl 5)
-        rngState = x
-        return (x.toFloat() / Int.MAX_VALUE.toFloat())
-    }
-
     private fun renderBlock(mixLeft: FloatArray, mixRight: FloatArray, outPcm: ShortArray) {
         mixLeft.fill(0f)
         mixRight.fill(0f)
@@ -351,97 +380,98 @@ class PianoAudioEngine {
         for (v in voices) {
             if (!v.active) continue
 
-            val pCount = v.partialCount
-            val phases = v.phase
-            val incs = v.phaseInc
-            val amps = v.partialAmp
-            val pDecays = v.partialDecay
-
             var env = v.env
-            var inAttack = v.inAttack
             val releasing = v.releasing
-            val attackRate = v.attackRate
-            val decayMult = v.decayMult
             val releaseMult = v.releaseMult
             val vel = v.velocity
             val panL = v.panLeft
             val panR = v.panRight
+            val pcm = v.samplePcm
 
-            var uPhase = v.unisonPhase
-            val uInc = v.unisonInc
-            var uAmp = v.unisonAmp
-            val uDecay = if (pCount > 0) pDecays[0] else decayMult
+            if (pcm != null) {
+                var pos = v.samplePos
+                val step = v.sampleStep
+                val lastIdx = pcm.size - 2
+                val loopSustain = v.loopSustain
+                val loopStart = v.loopStart
+                val loopEnd = v.loopEnd
+                val loopLen = (loopEnd - loopStart).coerceAtLeast(1.0)
+                val xfadeLen = minOf(1200.0, loopLen * 0.15)
+                val lpCoeff = v.lpCoeff
+                var lpState = v.lpState
 
-            var hEnv = v.hammerEnv
-            val hDecay = v.hammerDecay
-            val hGain = v.hammerGain
-            var hFilter = v.hammerFilterState
-
-            for (s in 0 until FRAMES_PER_BLOCK) {
-                if (inAttack) {
-                    env += attackRate
-                    if (env >= 1f) {
-                        env = 1f
-                        inAttack = false
+                for (s in 0 until FRAMES_PER_BLOCK) {
+                    if (releasing) {
+                        env *= releaseMult
+                        if (env < SILENCE_THRESHOLD) {
+                            v.active = false
+                            break
+                        }
                     }
-                } else if (releasing) {
-                    env *= releaseMult
-                } else {
-                    env *= decayMult
+
+                    if (loopSustain && !releasing && pos >= loopEnd) {
+                        pos -= loopLen
+                    }
+
+                    val idx = pos.toInt()
+                    if (idx >= lastIdx) {
+                        v.active = false
+                        break
+                    }
+
+                    val frac = (pos - idx).toFloat()
+                    var sample = (pcm[idx] + frac * (pcm[idx + 1] - pcm[idx])) * INV_SHORT_MAX
+
+                    // Smooth crossfade near loop wrap for seamless organ sustain
+                    if (loopSustain && !releasing && pos > loopEnd - xfadeLen) {
+                        val fade = ((pos - (loopEnd - xfadeLen)) / xfadeLen).toFloat().coerceIn(0f, 1f)
+                        val wrapPos = pos - loopLen
+                        val wIdx = wrapPos.toInt().coerceIn(0, lastIdx)
+                        val wFrac = (wrapPos - wIdx).toFloat()
+                        val wrapSample = (pcm[wIdx] + wFrac * (pcm[wIdx + 1] - pcm[wIdx])) * INV_SHORT_MAX
+                        sample = sample * (1f - fade) + wrapSample * fade
+                    }
+
+                    lpState += lpCoeff * (sample - lpState)
+                    val out = lpState * env * vel * SAMPLE_VOICE_GAIN
+                    mixLeft[s] += out * panL
+                    mixRight[s] += out * panR
+
+                    pos += step
                 }
 
-                if (env < SILENCE_THRESHOLD && !inAttack) {
-                    v.active = false
-                    break
-                }
-
-                var sample = 0f
-                for (p in 0 until pCount) {
-                    val ph = phases[p]
+                v.samplePos = pos
+                v.lpState = lpState
+                v.env = env
+            } else {
+                // Brief fallback while initial bank decodes
+                var ph = v.fallbackPhase
+                val inc = v.fallbackInc
+                val decay = v.fallbackDecay
+                for (s in 0 until FRAMES_PER_BLOCK) {
+                    env *= if (releasing) releaseMult else decay
+                    if (env < SILENCE_THRESHOLD) {
+                        v.active = false
+                        break
+                    }
                     val idx = ph.toInt()
                     val frac = ph - idx
                     val s0 = table[idx and mask]
                     val s1 = table[(idx + 1) and mask]
-                    sample += (s0 + frac * (s1 - s0)) * amps[p]
-
-                    var nextPh = ph + incs[p]
-                    if (nextPh >= TABLE_SIZE_F) nextPh -= TABLE_SIZE_F
-                    phases[p] = nextPh
-                    amps[p] *= pDecays[p]
+                    val sample = (s0 + frac * (s1 - s0)) * 0.45f * env * vel
+                    mixLeft[s] += sample * panL
+                    mixRight[s] += sample * panR
+                    ph += inc
+                    if (ph >= TABLE_SIZE_F) ph -= TABLE_SIZE_F
                 }
-
-                run {
-                    val idx = uPhase.toInt()
-                    val frac = uPhase - idx
-                    val s0 = table[idx and mask]
-                    val s1 = table[(idx + 1) and mask]
-                    sample += (s0 + frac * (s1 - s0)) * uAmp
-                    uPhase += uInc
-                    if (uPhase >= TABLE_SIZE_F) uPhase -= TABLE_SIZE_F
-                    uAmp *= uDecay
-                }
-
-                if (hEnv > 0.002f) {
-                    val rawNoise = nextNoise()
-                    hFilter += 0.28f * (rawNoise - hFilter)
-                    sample += hFilter * hEnv * hGain
-                    hEnv *= hDecay
-                }
-
-                val scaled = sample * env * vel
-                mixLeft[s] += scaled * panL
-                mixRight[s] += scaled * panR
+                v.fallbackPhase = ph
+                v.env = env
             }
 
-            v.env = env
-            v.inAttack = inAttack
-            v.unisonPhase = uPhase
-            v.unisonAmp = uAmp
-            v.hammerEnv = hEnv
-            v.hammerFilterState = hFilter
             v.ageSamples += FRAMES_PER_BLOCK
         }
 
+        val roomMix = currentMode.roomMix
         for (s in 0 until FRAMES_PER_BLOCK) {
             val dryL = mixLeft[s]
             val dryR = mixRight[s]
@@ -460,8 +490,8 @@ class PianoAudioEngine {
             idxR1 = (idxR1 + 1) % combR1.size
             idxR2 = (idxR2 + 1) % combR2.size
 
-            val wetL = dryL + 0.10f * (rL1 + rL2)
-            val wetR = dryR + 0.10f * (rR1 + rR2)
+            val wetL = dryL + roomMix * (rL1 + rL2)
+            val wetR = dryR + roomMix * (rR1 + rR2)
 
             val outL = tanh((wetL * MASTER_GAIN).toDouble()).toFloat()
             val outR = tanh((wetR * MASTER_GAIN).toDouble()).toFloat()
@@ -475,9 +505,10 @@ class PianoAudioEngine {
         private const val SAMPLE_RATE = 48_000
         private const val FRAMES_PER_BLOCK = 192
         private const val MAX_VOICES = 32
-        private const val MAX_PARTIALS = 6
-        private const val SILENCE_THRESHOLD = 0.0004f
-        private const val MASTER_GAIN = 0.88f
+        private const val SILENCE_THRESHOLD = 0.0005f
+        private const val SAMPLE_VOICE_GAIN = 0.82f
+        private const val MASTER_GAIN = 0.92f
+        private const val INV_SHORT_MAX = 1.0f / 32768.0f
 
         private const val TABLE_SIZE = 4096
         private const val TABLE_SIZE_F = TABLE_SIZE.toFloat()

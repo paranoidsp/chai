@@ -2,6 +2,10 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.4.0 — 2026-12-24
+- Upgraded **Music → Piano** audio engine from basic additive synthesis to real multi-sampled studio audio (23 anchor samples per instrument across all 88 keys from MIT-licensed `FluidR3_GM`), decoded offline on-device via `MediaCodec` with pitch-interpolated resampling, velocity-sensitive low-pass tone shaping, stereo key panning, and room resonance.
+- Added an in-bar **Instrument Mode** switcher with 6 modes: **Grand Piano** (default), **Bright Piano**, **Electric Piano**, **Harpsichord**, **Music Box**, and **Church Organ** (with seamless sustain looping while held).
+
 ## v1.3.0 — 2026-12-24
 - Added **Music → Piano** module: clean, ad-free, 88-key scrollable multi-touch grand piano keyboard (`A0` – `C8`) in immersive landscape fullscreen.
 - Includes an interactive 88-key mini-map scrollbar with live pressed-note highlighting, `‹` / `›` octave step buttons, one-tap `C4` jump, adjustable key width (`7`–`21` visible white keys), and `C4 / All / Off` key labels.
