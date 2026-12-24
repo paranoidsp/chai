@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Warm Chai amber piano keyboard icon for Music -> Piano module card -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0B27A"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:pathData="M3,5.5 h18 a1,1 0 0,1 1,1 v11 a1,1 0 0,1 -1,1 h-18 a1,1 0 0,1 -1,-1 v-11 a1,1 0 0,1 1,-1 z" />
+    <!-- White key dividers -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0B27A"
+        android:strokeWidth="1.2"
+        android:pathData="M8.6,12.5 L8.6,18.5 M15.4,12.5 L15.4,18.5" />
+    <!-- Two amber-filled black keys -->
+    <path
+        android:fillColor="#D98A4E"
+        android:pathData="M6.8,5.8 h3.4 v6.8 a0.8,0.8 0 0,1 -0.8,0.8 h-1.8 a0.8,0.8 0 0,1 -0.8,-0.8 z" />
+    <path
+        android:fillColor="#D98A4E"
+        android:pathData="M13.8,5.8 h3.4 v6.8 a0.8,0.8 0 0,1 -0.8,0.8 h-1.8 a0.8,0.8 0 0,1 -0.8,-0.8 z" />
+</vector>

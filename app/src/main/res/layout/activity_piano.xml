@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pianoRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0C0907"
+    android:orientation="vertical">
+
+    <!-- Warm-dark Chai top bar -->
+    <LinearLayout
+        android:id="@+id/pianoTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="#14100D"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <TextView
+            android:id="@+id/btnPianoBack"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_piano_chip"
+            android:contentDescription="Back to Chai"
+            android:gravity="center"
+            android:text="←"
+            android:textColor="#F5EDE4"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.02"
+            android:text="Piano"
+            android:textColor="#F5EDE4"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/pianoRangeText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="sans-serif"
+            android:text="G3 – D5"
+            android:textColor="#A89A8C"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/btnPianoCenterC4"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:gravity="center"
+            android:minWidth="42dp"
+            android:paddingHorizontal="10dp"
+            android:text="C4"
+            android:textColor="#F5EDE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnPianoLabels"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:gravity="center"
+            android:minWidth="68dp"
+            android:paddingHorizontal="10dp"
+            android:text="Keys: C4"
+            android:textColor="#F5EDE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnPianoSustain"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:gravity="center"
+            android:minWidth="68dp"
+            android:paddingHorizontal="10dp"
+            android:text="Sustain"
+            android:textColor="#F5EDE4"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnPianoWiderKeys"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_piano_chip"
+            android:contentDescription="Wider keys"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#F5EDE4"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/btnPianoMoreKeys"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_piano_chip"
+            android:contentDescription="More keys"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#F5EDE4"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#261F1A" />
+
+    <!-- 88-key interactive overview & quick scroll strip -->
+    <LinearLayout
+        android:id="@+id/pianoNavStrip"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:background="#0C0907"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="4dp">
+
+        <TextView
+            android:id="@+id/btnPianoScrollLeft"
+            android:layout_width="36dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:contentDescription="Scroll left"
+            android:gravity="center"
+            android:text="‹"
+            android:textColor="#F5EDE4"
+            android:textSize="18sp" />
+
+        <org.wisefowl.chai.music.piano.MiniKeyboardScrollbarView
+            android:id="@+id/pianoMiniKeyboard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/btnPianoScrollRight"
+            android:layout_width="36dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_piano_chip"
+            android:contentDescription="Scroll right"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="#F5EDE4"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <!-- Playable 88-key keyboard -->
+    <org.wisefowl.chai.music.piano.PianoKeyboardView
+        android:id="@+id/pianoKeyboard"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>

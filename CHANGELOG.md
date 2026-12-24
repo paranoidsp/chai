@@ -2,6 +2,11 @@
 
 All notable changes to **Chai** are documented here and bundled directly inside the app.
 
+## v1.3.0 — 2026-12-24
+- Added **Music → Piano** module: clean, ad-free, 88-key scrollable multi-touch grand piano keyboard (`A0` – `C8`) in immersive landscape fullscreen.
+- Includes an interactive 88-key mini-map scrollbar with live pressed-note highlighting, `‹` / `›` octave step buttons, one-tap `C4` jump, adjustable key width (`7`–`21` visible white keys), and `C4 / All / Off` key labels.
+- Powered by a low-latency 32-voice polyphonic acoustic-modeled synthesizer (`AudioTrack` low-latency mode, 48 kHz stereo) with Sustain pedal toggle, stereo key panning, and zero extra permissions.
+
 ## v1.2.0 — 2026-12-22
 - Added **Utilities → Insomnia** module: keep your screen awake with one-time `+N min` timeout extensions (configurable `1m / 5m / 10m / 15m / 30m` step) or unlimited **Insomnia (`∞`)** mode using a PowerManager screen wake lock without ever modifying Android's system screen timeout setting.
 - Automatically cancels and resets the moment you press the power button / lock the screen (`ACTION_SCREEN_OFF`), with a live Android countdown notification (`+Nm`, `Insomnia`, `Turn Off`) and live status badge on the Chai home hub.

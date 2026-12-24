@@ -6,6 +6,7 @@ import org.wisefowl.chai.R
 import org.wisefowl.chai.astronomy.lab.StackTimelapseActivity
 import org.wisefowl.chai.astronomy.redlight.RedLightActivity
 import org.wisefowl.chai.astronomy.startrails.StarTrailsActivity
+import org.wisefowl.chai.music.piano.PianoActivity
 import org.wisefowl.chai.utilities.insomnia.InsomniaActivity
 
 data class ChaiSection(
@@ -33,6 +34,7 @@ object ModuleRegistry {
     const val MODULE_RED_LIGHT = "astronomy_red_light"
     const val MODULE_STACK_TIMELAPSE = "astronomy_stack_timelapse"
     const val MODULE_INSOMNIA = "utilities_insomnia"
+    const val MODULE_PIANO = "music_piano"
 
     val sections: List<ChaiSection> = listOf(
         ChaiSection(
@@ -74,6 +76,20 @@ object ModuleRegistry {
                     subtitle = "Extend screen timeout (+N min) or stay awake until lock",
                     iconRes = R.drawable.ic_module_insomnia,
                     activityClass = InsomniaActivity::class.java
+                )
+            )
+        ),
+        ChaiSection(
+            id = "music",
+            title = "MUSIC",
+            subtitle = "Offline instruments & practice tools",
+            modules = listOf(
+                ChaiModule(
+                    id = MODULE_PIANO,
+                    title = "Piano",
+                    subtitle = "88-key scrollable multi-touch grand piano keyboard",
+                    iconRes = R.drawable.ic_module_piano,
+                    activityClass = PianoActivity::class.java
                 )
             )
         )
